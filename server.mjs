@@ -421,6 +421,7 @@ async function handleRequest(request, response) {
   }
 
   if (url.pathname === "/admin/users" && request.method === "GET") {
+    if (!supabaseConfigured()) { sendHtml(response, 503, authErrorPage("ต้องตั้งค่า Supabase ก่อนจัดการ role ผู้ใช้", 503)); return; }
     if (!(await hasAdminAccess(request, response))) { response.writeHead(302, { location: "/account?admin=required", "cache-control": "no-store" }); response.end(); return; }
     sendHtml(response, 200, await readFile(resolve(publicRoot, "admin/users.html"), "utf8"));
     return;
@@ -435,6 +436,7 @@ async function handleRequest(request, response) {
   }
 
   if (url.pathname === "/admin/users.js" && request.method === "GET") {
+    if (!supabaseConfigured()) { sendHtml(response, 503, authErrorPage("ต้องตั้งค่า Supabase ก่อนจัดการ role ผู้ใช้", 503)); return; }
     if (!(await hasAdminAccess(request, response))) { response.writeHead(302, { location: "/account?admin=required", "cache-control": "no-store" }); response.end(); return; }
     const script = await readFile(resolve(publicRoot, "admin/users.js"));
     response.writeHead(200, { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-store, max-age=0", "content-length": script.length });
@@ -449,6 +451,7 @@ async function handleRequest(request, response) {
   }
 
   if (url.pathname.startsWith("/api/admin/")) {
+    if (url.pathname === "/api/admin/users" && !supabaseConfigured()) { sendJson(response, 503, { error: "ต้องตั้งค่า Supabase ก่อนจัดการ role ผู้ใช้" }); return; }
     if (!(await hasAdminAccess(request, response))) { sendJson(response, 403, { error: "ต้องเข้าสู่ระบบด้วยบัญชีแอดมินก่อน" }); return; }
     if (url.pathname === "/api/admin/products" && request.method === "PUT") {
       try {
