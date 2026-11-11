@@ -101,7 +101,7 @@
     catch (error) { renderTable($("#orders-table"), [], [], error.message); renderTable($("#recent-orders"), [], [], error.message); $("#order-count").textContent = ""; }
   }
   function fillContentForm() {
-    const fields = { announcement: "content-announcement", heroTitle: "content-hero-title", heroCopy: "content-hero-copy", tickerTitle: "content-ticker-title", slogan: "content-slogan", about: "content-about", socialText: "content-social", bankName: "content-bank-name", bankAccountName: "content-bank-account-name", bankAccountNumber: "content-bank-account-number", shippingFee: "content-shipping-fee" };
+    const fields = { announcement: "content-announcement", heroTitle: "content-hero-title", heroCopy: "content-hero-copy", slogan: "content-slogan", about: "content-about", socialText: "content-social", bankName: "content-bank-name", bankAccountName: "content-bank-account-name", bankAccountNumber: "content-bank-account-number", shippingFee: "content-shipping-fee" };
     for (const [key, id] of Object.entries(fields)) $(`#${id}`).value = state.settings[key] ?? "";
   }
   function connectLiveStorefront() {
@@ -110,7 +110,7 @@
       try {
         const update = JSON.parse(event.data);
         const previousSettings = state.settings;
-        const fields = { announcement: "content-announcement", heroTitle: "content-hero-title", heroCopy: "content-hero-copy", tickerTitle: "content-ticker-title", slogan: "content-slogan", about: "content-about", socialText: "content-social", bankName: "content-bank-name", bankAccountName: "content-bank-account-name", bankAccountNumber: "content-bank-account-number", shippingFee: "content-shipping-fee" };
+        const fields = { announcement: "content-announcement", heroTitle: "content-hero-title", heroCopy: "content-hero-copy", slogan: "content-slogan", about: "content-about", socialText: "content-social", bankName: "content-bank-name", bankAccountName: "content-bank-account-name", bankAccountNumber: "content-bank-account-number", shippingFee: "content-shipping-fee" };
         const formChanged = Object.entries(fields).some(([key, id]) => $(`#${id}`).value.trim() !== String(previousSettings[key] ?? "")) || $("#content-sales-toggle").checked !== (previousSettings.sellingEnabled !== false);
         if (update.storefront) {
           state.settings = { ...update.storefront, sellingEnabled: update.storefront.sellingEnabled !== false };
@@ -128,7 +128,7 @@
   }
   async function saveSettings() {
     const settings = {
-      announcement: $("#content-announcement").value.trim(), heroTitle: $("#content-hero-title").value.trim(), heroCopy: $("#content-hero-copy").value.trim(), tickerTitle: $("#content-ticker-title").value.trim(), slogan: $("#content-slogan").value.trim(), about: $("#content-about").value.trim(), socialText: $("#content-social").value.trim(), bankName: $("#content-bank-name").value.trim(), bankAccountName: $("#content-bank-account-name").value.trim(), bankAccountNumber: $("#content-bank-account-number").value.trim(), shippingFee: Number($("#content-shipping-fee").value), sellingEnabled: $("#content-sales-toggle").checked,
+      announcement: $("#content-announcement").value.trim(), heroTitle: $("#content-hero-title").value.trim(), heroCopy: $("#content-hero-copy").value.trim(), slogan: $("#content-slogan").value.trim(), about: $("#content-about").value.trim(), socialText: $("#content-social").value.trim(), bankName: $("#content-bank-name").value.trim(), bankAccountName: $("#content-bank-account-name").value.trim(), bankAccountNumber: $("#content-bank-account-number").value.trim(), shippingFee: Number($("#content-shipping-fee").value), sellingEnabled: $("#content-sales-toggle").checked,
     };
     try { const result = await api("/api/admin/storefront", { method: "PUT", body: JSON.stringify(settings) }); state.settings = result.settings; fillContentForm(); renderDashboard(); status("บันทึกข้อความและสถานะร้านแล้ว"); }
     catch (error) { status(error.message, true); }

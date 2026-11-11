@@ -248,3 +248,6 @@ body div:has(> a[aria-label="C4C 2026"]),
 body div:has(> a[aria-label="C4C 2026"] svg[aria-label="C4C 2026"]) {
   display: none !important;
 }
+
+/* Hide the legacy ticker heading before the settings script replaces it. */
+.performance-pack__ticker-content > span.pl-6 { display: none !important; }

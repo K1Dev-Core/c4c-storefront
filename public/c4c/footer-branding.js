@@ -22,12 +22,16 @@
         if (node.textContent.includes("เสื้อตัวนี้ใส่แล้ว") || node.dataset.c4cHeroCopy === "true") { const copy = settings.heroCopy.split(/\r?\n/).map((line) => line.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c])).join("<br>"); if (node.innerHTML !== copy) node.innerHTML = copy; node.dataset.c4cHeroCopy = "true"; }
       });
     }
-    if (settings.slogan) {
-      document.querySelectorAll(".performance-pack__ticker-content > span:not([aria-hidden='true'])").forEach((node, index) => { if (index % 2 === 1 && node.textContent !== settings.slogan) node.textContent = settings.slogan; });
-    }
-    if (settings.tickerTitle) {
-      document.querySelectorAll(".performance-pack__ticker-content > span:not([aria-hidden='true'])").forEach((node, index) => { if (index % 2 === 0 && node.textContent !== settings.tickerTitle) node.textContent = settings.tickerTitle; });
-    }
+    document.querySelectorAll(".performance-pack__ticker-content").forEach((content) => {
+      const textNodes = [...content.children].filter((node) => node.matches("span:not([aria-hidden='true'])"));
+      const configuredLine = textNodes.at(-1);
+      textNodes.slice(0, -1).forEach((node) => node.remove());
+      if (!settings.slogan?.trim()) {
+        configuredLine?.remove();
+        return;
+      }
+      if (configuredLine && configuredLine.textContent !== settings.slogan) configuredLine.textContent = settings.slogan;
+    });
     if (settings.about) {
       document.querySelectorAll("footer .max-w-\\[58ch\\], footer [data-c4c-about]").forEach((block) => {
         const lines = settings.about.split(/\r?\n/);

@@ -367,7 +367,6 @@ const defaultStorefrontSettings = {
   announcement: "C4C 2026 COMING SOON",
   heroTitle: "คอลเลกชันเสื้อผ้า",
   heroCopy: "เสื้อตัวนี้ใส่แล้ว อาจไม่เก่งคอม แต่ช่วยให้เด็กเก่งคอมได้",
-  tickerTitle: "ชมรมวิทยาการคอมพิวเตอร์ มมส.",
   slogan: "เขียนโค้ด • สร้างสรรค์ • แก้ปัญหา",
   about: "เสื้อหนึ่งตัว อาจเป็นจุดเริ่มต้นของโอกาสอีกมากมาย\nC4C 2026 ไม่ได้เป็นเพียงเสื้อค่าย แต่เป็นส่วนหนึ่งของการส่งต่อความรู้ด้านคอมพิวเตอร์จากพี่ ๆ นิสิตสู่น้อง ๆ ในชุมชน เพราะเราเชื่อว่าทุกการสนับสนุนสามารถสร้างการเปลี่ยนแปลงได้",
   socialText: "ติดตาม C4C ได้ทาง Facebook และ Instagram",
@@ -379,14 +378,18 @@ const defaultStorefrontSettings = {
 };
 
 async function loadStorefrontSettingsFromSource() {
+  let saved = {};
   if (supabaseConfigured()) {
     const { data, error } = await getServiceClient().from("store_settings").select("value").eq("key", "storefront").maybeSingle();
     if (error) throw error;
-    if (data?.value) return { ...defaultStorefrontSettings, ...data.value };
-    return { ...defaultStorefrontSettings };
+    saved = data?.value || {};
+  } else {
+    try { saved = JSON.parse(await readFile(storefrontSettingsPath, "utf8")); }
+    catch (error) { if (error?.code !== "ENOENT") throw error; }
   }
-  try { return { ...defaultStorefrontSettings, ...JSON.parse(await readFile(storefrontSettingsPath, "utf8")) }; }
-  catch (error) { if (error?.code === "ENOENT") return { ...defaultStorefrontSettings }; throw error; }
+  const settings = { ...defaultStorefrontSettings, ...saved };
+  delete settings.tickerTitle;
+  return settings;
 }
 
 async function readStorefrontSettings() {
@@ -410,7 +413,7 @@ function invalidateStorefrontSettingsCache() {
 async function saveStorefrontSettings(payload) {
   const previous = await readStorefrontSettings();
   const next = { ...previous };
-  for (const key of ["announcement", "heroTitle", "heroCopy", "tickerTitle", "slogan", "about", "socialText", "bankName", "bankAccountName", "bankAccountNumber"]) {
+  for (const key of ["announcement", "heroTitle", "heroCopy", "slogan", "about", "socialText", "bankName", "bankAccountName", "bankAccountNumber"]) {
     if (payload[key] !== undefined) next[key] = String(payload[key] || "").trim().slice(0, key === "about" || key === "heroCopy" ? 1000 : 180);
   }
   if (payload.shippingFee !== undefined) next.shippingFee = Math.max(0, Math.min(10000, Number(payload.shippingFee) || 0));
