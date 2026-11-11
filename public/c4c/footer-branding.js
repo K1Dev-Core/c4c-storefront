@@ -1,8 +1,8 @@
 (() => {
   const logoSrc = "/c4c/c4c-logo-white.png";
   const socialProfiles = {
-    instagram: "https://www.instagram.com/C4CStore/",
-    facebook: "https://www.facebook.com/C4CStore/",
+    instagram: "#",
+    facebook: "https://www.facebook.com/c4cmsu2023",
   };
   let storefront = {};
   let canTouchDom = false;
@@ -90,10 +90,13 @@
           return;
         }
         const href = link.href.toLowerCase();
-        if (href.includes("instagram.com")) {
-          link.href = socialProfiles.instagram;
+        const label = (link.getAttribute("aria-label") || "").toLowerCase();
+        if (href.includes("instagram.com") || label.startsWith("instagram")) {
+          link.setAttribute("href", socialProfiles.instagram);
+          link.removeAttribute("target");
+          link.removeAttribute("rel");
           link.setAttribute("aria-label", "Instagram C4C Store");
-        } else if (href.includes("facebook.com")) {
+        } else if (href.includes("facebook.com") || label.startsWith("facebook")) {
           link.href = socialProfiles.facebook;
           link.setAttribute("aria-label", "Facebook C4C Store");
         } else {
