@@ -960,6 +960,17 @@ async function handleRequest(request, response) {
     return;
   }
 
+  if (url.pathname === "/favicon.svg") {
+    const data = await readFile(resolve(publicRoot, "favicon.svg"));
+    response.writeHead(200, {
+      "content-type": "image/svg+xml; charset=utf-8",
+      "cache-control": "no-store, max-age=0",
+      "content-length": data.length,
+    });
+    response.end(request.method === "HEAD" ? undefined : data);
+    return;
+  }
+
   try {
     if (url.pathname === "/checkout" && request.method === "GET") {
       const html = await readFile(resolve(publicRoot, "checkout.html"));
