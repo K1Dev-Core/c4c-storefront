@@ -961,14 +961,24 @@ import("/__shopify/oxygen-v2/25850/10228/21102/4993751/assets/entry.client-DvhMd
 </span><span class="hidden lg:block text-h6">ตะกร้าสินค้า</span><div class="bg-aloe rounded-full text-[11px] font-bold text-black leading-[1.3] flex items-center justify-center max-md:absolute max-md:top-0 max-md:right-0 max-md:translate-x-[50%] max-md:translate-y-[-35%] md:ml-1 transition-all h-0 w-0 overflow-hidden">0</div></div></div><script nonce="f79777f6ec36c5f29bc1c2cebe52d8ac">$RB=[];$RV=function(a){$RT=performance.now();for(var b=0;b<a.length;b+=2){var c=a[b],e=a[b+1];null!==e.parentNode&&e.parentNode.removeChild(e);var f=c.parentNode;if(f){var g=c.previousSibling,h=0;do{if(c&&8===c.nodeType){var d=c.data;if("/$"===d||"/&"===d)if(0===h)break;else h--;else"$"!==d&&"$?"!==d&&"$~"!==d&&"$!"!==d&&"&"!==d||h++}d=c.nextSibling;f.removeChild(c);c=d}while(c);for(;e.firstChild;)f.insertBefore(e.firstChild,c);g.data="$";g._reactRetry&&requestAnimationFrame(g._reactRetry)}}a.length=0};
 $RC=function(a,b){if(b=document.getElementById(b))(a=document.getElementById(a))?(a.previousSibling.data="$~",$RB.push(a,b),2===$RB.length&&("number"!==typeof $RT?requestAnimationFrame($RV.bind(null,$RB)):(a=performance.now(),setTimeout($RV.bind(null,$RB),2300>a&&2E3<a?2300-a:$RT+300-a)))):b.parentNode.removeChild(b)};$RC("B:0","S:0")</script><script>
 (() => {
-  document.addEventListener("wheel", (event) => {
+  const handleWheel = (event) => {
     const scroller = document.querySelector(".performance-pack__product-name")?.closest(".overflow-auto");
-    if (!scroller || !scroller.contains(event.target) || getComputedStyle(document.body).overflow === "hidden") return;
+    if (!scroller || !scroller.contains(event.target)) return;
     if (document.querySelector(".c4c-qv-backdrop, .c4c-cart-backdrop")) return;
     const delta = Math.abs(event.deltaY) >= Math.abs(event.deltaX) ? event.deltaY : event.deltaX;
-    if (!delta || scroller.scrollWidth <= scroller.clientWidth) return;
+    if (!delta) return;
+    const next = scroller.scrollLeft + delta;
+    if (next < 0 || next > scroller.scrollWidth - scroller.clientWidth) return;
     event.preventDefault();
-    scroller.scrollBy({ left: delta, behavior: "smooth" });
-  }, { capture: true, passive: false });
+    event.stopPropagation();
+    const lenis = window.__c4cLenis;
+    if (lenis) {
+      lenis.start();
+      lenis.scrollTo(lenis.animatedScroll + delta, { immediate: false });
+    } else {
+      scroller.scrollLeft = next;
+    }
+  };
+  document.addEventListener("wheel", handleWheel, { capture: true, passive: false });
 })();
 </script></body></html>

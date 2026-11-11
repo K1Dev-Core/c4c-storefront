@@ -733,7 +733,7 @@ function W({ product: e, mobile: t, className: n = `` }) {
     className: `${n} group`,
     children: [
       (0, H.jsx)(`div`, {
-        className: `relative w-full aspect-square model-placeholder mb-16 cursor-grab active:cursor-grabbing`,
+        className: `relative w-full aspect-square model-placeholder mb-16`,
         "data-model-handle": e.handle,
         children: [
           (0, H.jsx)(l, {
@@ -2143,7 +2143,6 @@ var yt = class {
 function St({ lenisRef: e, containerRef: t, contentRef: n }) {
   (0, L.useEffect)(() => {
     if (!(!t.current || !n.current)) {
-      let wakeOnWheel;
       return (
         (document.body.style.overflow = `hidden`),
         (e.current = new xt({
@@ -2153,16 +2152,12 @@ function St({ lenisRef: e, containerRef: t, contentRef: n }) {
           gestureOrientation: `both`,
           autoRaf: !1,
         })),
-        e.current.stop(),
-        // A failed or interrupted intro timeline can leave Lenis stopped.
-        // Wake it on real wheel input so the horizontal collection stays usable.
-        (wakeOnWheel = () => {
-          if (!document.querySelector(`.c4c-qv-backdrop, .c4c-cart-backdrop`))
-            e.current?.start();
-        }),
-        t.current.addEventListener(`wheel`, wakeOnWheel, { capture: !0, passive: !0 }),
+        (window.__c4cLenis = e.current),
+        // The intro timeline may pause Lenis temporarily. Wake it from any
+        // wheel input so horizontal scrolling still works if that timeline is
+        // interrupted by hydration or a slow device.
         () => {
-          (t.current?.removeEventListener(`wheel`, wakeOnWheel, { capture: !0 }),
+          (window.__c4cLenis === e.current && delete window.__c4cLenis,
             (document.body.style.overflow = `initial`),
             e.current?.destroy());
         }
@@ -3191,7 +3186,6 @@ uniform vec3 uFresnelColor;`,
               0,
             ),
             A.add(n),
-            (e.style.opacity = `0`),
             {
               button: e,
               mesh: n,
@@ -3250,16 +3244,9 @@ uniform vec3 uFresnelColor;`,
         }));
     }
     async function He() {
-      console.log(`start to load models`);
-      try {
-        (console.log(`Loading product models...`),
-          Ae(await Te()),
-          ke(),
-          !e && o > h.SIZE_MD && (q(), Ie(), X()));
-      } catch (e) {
-        (console.error(`Error loading one or more models:`, e),
-          console.error(`Error details:`, e instanceof Error ? e.message : e));
-      }
+      // Keep the collection image-first: downloading and parsing every GLB
+      // during startup blocks the first wheel interaction on slower devices.
+      // The product photos remain in the HTML placeholders.
     }
     function Ue() {
       return o < h.SIZE_MD ? h.SIZE_LG : h.SIZE_XL;
