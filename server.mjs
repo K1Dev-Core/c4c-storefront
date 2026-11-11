@@ -27,16 +27,28 @@ await loadDotEnv();
 
 const port = Number(process.env.PORT || 4173);
 const productsPath = resolve(root, "data/products.json");
+const storefrontSettingsPath = resolve(root, "data/storefront.json");
+const ordersPath = resolve(root, "data/orders.json");
+const paymentSlipsPath = resolve(root, "data/payment-slips");
 const adminPagePath = resolve(publicRoot, "admin/products.html");
-const MAX_PRODUCT_IMAGE_BYTES = 8 * 1024 * 1024;
 const isProduction = process.env.NODE_ENV === "production";
 const supabaseUrl = process.env.SUPABASE_URL || "";
 const supabasePublishableKey = process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY || "";
 const supabaseSecretKey = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || "";
 const productImageBucket = process.env.SUPABASE_STORAGE_BUCKET || "c4c-products";
 const authCallbackUrl = process.env.AUTH_CALLBACK_URL || (!isProduction ? `http://localhost:${port}/auth/callback` : "");
+const SUPABASE_FETCH_TIMEOUT_MS = 12000;
 const bootstrapAdmins = new Set((process.env.SUPABASE_ADMIN_EMAILS || "").split(",").map((email) => email.trim().toLowerCase()).filter(Boolean));
 let serviceClient;
+let paymentSlipBucketReady;
+let storefrontRealtimeChannel;
+let productCatalogCache;
+let productCatalogCacheUntil = 0;
+let productCatalogRequest;
+let storefrontSettingsCache;
+let storefrontSettingsCacheUntil = 0;
+let storefrontSettingsRequest;
+const storefrontEventClients = new Set();
 const mime = {
   ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8",
   ".html": "text/html; charset=utf-8", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png",
@@ -93,9 +105,16 @@ function authConfigured() {
   return supabaseConfigured();
 }
 
+function supabaseFetch(input, init = {}) {
+  const timeoutSignal = AbortSignal.timeout(SUPABASE_FETCH_TIMEOUT_MS);
+  const signal = init.signal ? AbortSignal.any([init.signal, timeoutSignal]) : timeoutSignal;
+  return fetch(input, { ...init, signal });
+}
+
 function createRequestSupabase(request, response) {
   if (!supabaseUrl || !supabasePublishableKey) throw new Error("ตั้งค่า SUPABASE_URL และ SUPABASE_PUBLISHABLE_KEY ก่อน");
   return createServerClient(supabaseUrl, supabasePublishableKey, {
+    global: { fetch: supabaseFetch },
     auth: { flowType: "pkce", autoRefreshToken: false, detectSessionInUrl: false, persistSession: true },
     cookieOptions: { path: "/", httpOnly: true, sameSite: "lax", secure: isProduction },
     cookies: {
@@ -110,8 +129,34 @@ function createRequestSupabase(request, response) {
 
 function getServiceClient() {
   if (!supabaseUrl || !supabaseSecretKey) throw new Error("ตั้งค่า SUPABASE_URL และ SUPABASE_SECRET_KEY ก่อน");
-  serviceClient ||= createClient(supabaseUrl, supabaseSecretKey, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
+  serviceClient ||= createClient(supabaseUrl, supabaseSecretKey, { global: { fetch: supabaseFetch }, auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
   return serviceClient;
+}
+
+async function ensurePaymentSlipBucket() {
+  if (!paymentSlipBucketReady) {
+    paymentSlipBucketReady = (async () => {
+      const storage = getServiceClient().storage;
+      const bucketName = "c4c-payment-slips";
+      const { data: buckets, error: listError } = await storage.listBuckets();
+      if (listError) throw listError;
+      if (buckets?.some((bucket) => bucket.name === bucketName)) return;
+
+      const { error: createError } = await storage.createBucket(bucketName, {
+        public: false,
+        fileSizeLimit: 6 * 1024 * 1024,
+        allowedMimeTypes: ["image/jpeg", "image/png", "image/webp"],
+      });
+      if (createError) {
+        const { data: refreshedBuckets, error: refreshError } = await storage.listBuckets();
+        if (refreshError || !refreshedBuckets?.some((bucket) => bucket.name === bucketName)) throw createError;
+      }
+    })().catch((error) => {
+      paymentSlipBucketReady = undefined;
+      throw error;
+    });
+  }
+  return paymentSlipBucketReady;
 }
 
 async function currentAuthUser(request, response) {
@@ -123,7 +168,11 @@ async function currentAuthUser(request, response) {
   }
   const supabase = createRequestSupabase(request, response);
   const { data: { user }, error } = await supabase.auth.getUser();
-  if (error || !user) return null;
+  if (error) {
+    if (error.status === 401 || error.name === "AuthSessionMissingError") return null;
+    throw error;
+  }
+  if (!user) return null;
   const { data: profile, error: profileError } = await getServiceClient().from("user_roles").select("role, display_name, picture_url, email").eq("user_id", user.id).maybeSingle();
   if (profileError) throw profileError;
   return {
@@ -148,22 +197,103 @@ function authErrorPage(message, status = 400) {
   return `<!doctype html><html lang="th"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>เข้าสู่ระบบไม่สำเร็จ | C4C Store</title><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#090909;color:#f2f0e8;font:16px/1.6 system-ui,sans-serif"><main style="max-width:520px;padding:32px;text-align:center"><h1>เข้าสู่ระบบไม่สำเร็จ</h1><p>${String(message).replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character])}</p><a style="color:#fc44a1" href="/account">กลับไปหน้าบัญชี</a></main></body></html>`;
 }
 
-async function readProductConfig() {
+function useOptimizedProductImages(config) {
+  return {
+    ...config,
+    products: (config.products || []).map((product) => {
+      const sideImage = product.sideImage;
+      if (!sideImage?.url || !/^\/c4c\/products\/c4c-tee-side-[a-z-]+\.png$/i.test(sideImage.url)) return product;
+      return { ...product, sideImage: { ...sideImage, url: sideImage.url.replace(/\.png$/i, ".webp") } };
+    }),
+  };
+}
+
+async function loadProductConfigFromSource() {
+  const normalize = (config) => useOptimizedProductImages({
+    ...config,
+    sizeSets: Array.isArray(config.sizeSets) ? config.sizeSets : [],
+    products: (config.products || []).map((product) => ({ ...product, sizeSetId: product.sizeSetId || "" })),
+  });
   if (supabaseConfigured()) {
     const admin = getServiceClient();
-    const { data, error } = await admin.from("store_settings").select("value").eq("key", "products").maybeSingle();
-    if (error) throw error;
-    if (data?.value) return data.value;
-    const initialConfig = JSON.parse(await readFile(productsPath, "utf8"));
-    const { error: seedError } = await admin.from("store_settings").upsert({ key: "products", value: initialConfig }, { onConflict: "key" });
-    if (seedError) throw seedError;
-    return initialConfig;
+    const [productsResult, setsResult, rowsResult] = await Promise.all([
+      admin.from("products").select("handle, name, sku, color, price, currency, available, visible, featured, images, frame_image, side_image, sizes, size_set_id, sort_order").order("sort_order"),
+      admin.from("product_size_sets").select("id, name, unit, description, material, fit, care, tags, notes, sort_order").order("sort_order"),
+      admin.from("product_size_set_rows").select("size_set_id, size, chest, length, sort_order").order("sort_order"),
+    ]);
+    const catalogErrors = [productsResult.error, setsResult.error, rowsResult.error].filter(Boolean);
+    if (catalogErrors.some((error) => error.code === "42P01" || error.code === "PGRST205")) {
+      const { data, error } = await admin.from("store_settings").select("value").eq("key", "products").maybeSingle();
+      if (error && error.code !== "42P01" && error.code !== "PGRST205") throw error;
+      if (data?.value) return normalize(data.value);
+      return normalize(JSON.parse(await readFile(productsPath, "utf8")));
+    }
+    if (catalogErrors.length) throw catalogErrors[0];
+    const rowsBySet = new Map();
+    for (const row of rowsResult.data || []) {
+      const rows = rowsBySet.get(row.size_set_id) || [];
+      rows.push({ size: row.size, chest: row.chest, length: row.length });
+      rowsBySet.set(row.size_set_id, rows);
+    }
+    return normalize({
+      schemaVersion: 1,
+      currency: productsResult.data?.[0]?.currency || "THB",
+      sizeSets: (setsResult.data || []).map((set) => ({ ...set, rows: rowsBySet.get(set.id) || [] })),
+      products: (productsResult.data || []).map((product) => ({
+        handle: product.handle, name: product.name, sku: product.sku, color: product.color,
+        price: Number(product.price), currency: product.currency, available: product.available,
+        visible: product.visible, featured: product.featured, images: product.images || [],
+        frameImage: product.frame_image || {}, sideImage: product.side_image || {},
+        sizes: product.sizes || [], sizeSetId: product.size_set_id || "",
+      })),
+    });
   }
-  return JSON.parse(await readFile(productsPath, "utf8"));
+  return normalize(JSON.parse(await readFile(productsPath, "utf8")));
+}
+
+async function readProductConfig() {
+  if (productCatalogCache && Date.now() < productCatalogCacheUntil) return productCatalogCache;
+  if (productCatalogRequest) return productCatalogRequest;
+  productCatalogRequest = loadProductConfigFromSource();
+  try {
+    productCatalogCache = await productCatalogRequest;
+    productCatalogCacheUntil = Date.now() + 5000;
+    return productCatalogCache;
+  } finally {
+    productCatalogRequest = null;
+  }
+}
+
+function invalidateProductConfigCache() {
+  productCatalogCache = undefined;
+  productCatalogCacheUntil = 0;
 }
 
 function validateProductConfig(data) {
   if (!data || !Array.isArray(data.products) || data.products.length > 60) throw new Error("Expected up to 60 products.");
+  const sizeSets = (Array.isArray(data.sizeSets) ? data.sizeSets : []).slice(0, 50).map((set) => {
+    const id = String(set.id || "").trim().toLowerCase();
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)) throw new Error("Invalid size set ID.");
+    const rows = (Array.isArray(set.rows) ? set.rows : []).slice(0, 30).map((row) => ({
+      size: String(row.size || "").trim().slice(0, 24),
+      chest: String(row.chest ?? "").trim().slice(0, 20),
+      length: String(row.length ?? "").trim().slice(0, 20),
+    })).filter((row) => row.size);
+    return {
+      id,
+      name: String(set.name || "").trim().slice(0, 100),
+      unit: set.unit === "ซม." ? "ซม." : "นิ้ว",
+      rows,
+      description: String(set.description || "").trim().slice(0, 1000),
+      material: String(set.material || "").trim().slice(0, 300),
+      fit: String(set.fit || "").trim().slice(0, 300),
+      care: String(set.care || "").trim().slice(0, 500),
+      tags: [...new Set((Array.isArray(set.tags) ? set.tags : []).map((tag) => String(tag).trim().slice(0, 60)).filter(Boolean))].slice(0, 20),
+      notes: String(set.notes || "").trim().slice(0, 1000),
+    };
+  });
+  if (new Set(sizeSets.map((set) => set.id)).size !== sizeSets.length) throw new Error("Duplicate size set IDs.");
+  if (sizeSets.some((set) => !set.name)) throw new Error("Every size set needs a name.");
   const handles = new Set();
   const products = data.products.map((product) => {
     const handle = String(product.handle || "").trim().toLowerCase();
@@ -186,10 +316,12 @@ function validateProductConfig(data) {
       if (!isAllowedProductImageUrl(url)) throw new Error(`${label} must use a local /c4c/ or configured Supabase Storage path (${handle}).`);
       return { url, alt: String(value.alt || product.name || "").slice(0, 180) };
     };
+    const sizeSetId = String(product.sizeSetId || "").trim();
+    const sizeSet = sizeSets.find((set) => set.id === sizeSetId);
+    if (sizeSetId && !sizeSet) throw new Error(`Unknown size set for ${handle}.`);
     return {
       handle,
       name: String(product.name || "").trim().slice(0, 160),
-      description: String(product.description || "").trim().slice(0, 4000),
       price,
       currency,
       color: String(product.color || "").trim().slice(0, 60),
@@ -199,30 +331,158 @@ function validateProductConfig(data) {
       featured: Boolean(product.featured),
       frameImage: configurableImage(product.frameImage, images[0], "Frame image"),
       sideImage: configurableImage(product.sideImage, images[0], "Side image"),
-      sizes: [...new Set((Array.isArray(product.sizes) ? product.sizes : []).map((size) => String(size).trim()).filter(Boolean))].slice(0, 20),
+      sizes: sizeSet ? [...new Set(sizeSet.rows.map((row) => row.size))].slice(0, 20) : [...new Set((Array.isArray(product.sizes) ? product.sizes : []).map((size) => String(size).trim()).filter(Boolean))].slice(0, 20),
+      sizeSetId,
       images,
-      details: {
-        material: String(product.details?.material || "").slice(0, 300),
-        fit: String(product.details?.fit || "").slice(0, 300),
-        care: String(product.details?.care || "").slice(0, 500),
-      },
     };
   });
   if (products.some((product) => !product.name)) throw new Error("Every product needs a name.");
-  return { schemaVersion: 1, currency: String(data.currency || "THB").toUpperCase(), products };
+  return { schemaVersion: 1, currency: String(data.currency || "THB").toUpperCase(), sizeSets, products };
 }
 
 async function saveProductConfig(data) {
+  if (!Array.isArray(data?.sizeSets)) data = { ...data, sizeSets: (await readProductConfig()).sizeSets || [] };
   const config = validateProductConfig(data);
   if (supabaseConfigured()) {
-    const { error } = await getServiceClient().from("store_settings").upsert({ key: "products", value: config }, { onConflict: "key" });
+    const { error } = await getServiceClient().rpc("replace_product_catalog", { p_config: config });
+    if (error && (error.code === "PGRST202" || error.code === "PGRST205" || error.code === "42883" || error.code === "42P01")) {
+      throw new Error("ยังไม่ได้สร้างตารางสินค้าใน Supabase กรุณารันไฟล์ supabase/schema.sql ใน SQL Editor ก่อน");
+    }
     if (error) throw error;
+    productCatalogCache = config;
+    productCatalogCacheUntil = Date.now() + 5000;
+    void broadcastStorefrontUpdate();
     return config;
   }
   const temporaryPath = `${productsPath}.${randomUUID()}.tmp`;
   await writeFile(temporaryPath, `${JSON.stringify(config, null, 2)}\n`, "utf8");
   await rename(temporaryPath, productsPath);
+  productCatalogCache = config;
+  productCatalogCacheUntil = Date.now() + 5000;
+  void broadcastStorefrontUpdate();
   return config;
+}
+
+const defaultStorefrontSettings = {
+  announcement: "C4C 2026 COMING SOON",
+  heroTitle: "คอลเลกชันเสื้อผ้า",
+  heroCopy: "เสื้อตัวนี้ใส่แล้ว อาจไม่เก่งคอม แต่ช่วยให้เด็กเก่งคอมได้",
+  tickerTitle: "ชมรมวิทยาการคอมพิวเตอร์ มมส.",
+  slogan: "เขียนโค้ด • สร้างสรรค์ • แก้ปัญหา",
+  about: "เสื้อหนึ่งตัว อาจเป็นจุดเริ่มต้นของโอกาสอีกมากมาย\nC4C 2026 ไม่ได้เป็นเพียงเสื้อค่าย แต่เป็นส่วนหนึ่งของการส่งต่อความรู้ด้านคอมพิวเตอร์จากพี่ ๆ นิสิตสู่น้อง ๆ ในชุมชน เพราะเราเชื่อว่าทุกการสนับสนุนสามารถสร้างการเปลี่ยนแปลงได้",
+  socialText: "ติดตาม C4C ได้ทาง Facebook และ Instagram",
+  bankName: "ธนาคารกรุงไทย",
+  bankAccountName: "นายศุภกร ศรีบรัมย์และนายศุภโชค นิกาญจน์กูล",
+  bankAccountNumber: "663-8-64425-4",
+  shippingFee: 50,
+  sellingEnabled: true,
+};
+
+async function loadStorefrontSettingsFromSource() {
+  if (supabaseConfigured()) {
+    const { data, error } = await getServiceClient().from("store_settings").select("value").eq("key", "storefront").maybeSingle();
+    if (error) throw error;
+    if (data?.value) return { ...defaultStorefrontSettings, ...data.value };
+    return { ...defaultStorefrontSettings };
+  }
+  try { return { ...defaultStorefrontSettings, ...JSON.parse(await readFile(storefrontSettingsPath, "utf8")) }; }
+  catch (error) { if (error?.code === "ENOENT") return { ...defaultStorefrontSettings }; throw error; }
+}
+
+async function readStorefrontSettings() {
+  if (storefrontSettingsCache && Date.now() < storefrontSettingsCacheUntil) return storefrontSettingsCache;
+  if (storefrontSettingsRequest) return storefrontSettingsRequest;
+  storefrontSettingsRequest = loadStorefrontSettingsFromSource();
+  try {
+    storefrontSettingsCache = await storefrontSettingsRequest;
+    storefrontSettingsCacheUntil = Date.now() + 5000;
+    return storefrontSettingsCache;
+  } finally {
+    storefrontSettingsRequest = null;
+  }
+}
+
+function invalidateStorefrontSettingsCache() {
+  storefrontSettingsCache = undefined;
+  storefrontSettingsCacheUntil = 0;
+}
+
+async function saveStorefrontSettings(payload) {
+  const previous = await readStorefrontSettings();
+  const next = { ...previous };
+  for (const key of ["announcement", "heroTitle", "heroCopy", "tickerTitle", "slogan", "about", "socialText", "bankName", "bankAccountName", "bankAccountNumber"]) {
+    if (payload[key] !== undefined) next[key] = String(payload[key] || "").trim().slice(0, key === "about" || key === "heroCopy" ? 1000 : 180);
+  }
+  if (payload.shippingFee !== undefined) next.shippingFee = Math.max(0, Math.min(10000, Number(payload.shippingFee) || 0));
+  if (payload.sellingEnabled !== undefined) next.sellingEnabled = Boolean(payload.sellingEnabled);
+  if (supabaseConfigured()) {
+    const { error } = await getServiceClient().from("store_settings").upsert({ key: "storefront", value: next }, { onConflict: "key" });
+    if (error) throw error;
+  } else {
+    const temporaryPath = `${storefrontSettingsPath}.${randomUUID()}.tmp`;
+    await writeFile(temporaryPath, `${JSON.stringify(next, null, 2)}\n`, "utf8");
+    await rename(temporaryPath, storefrontSettingsPath);
+  }
+  storefrontSettingsCache = next;
+  storefrontSettingsCacheUntil = Date.now() + 5000;
+  void broadcastStorefrontUpdate();
+  return next;
+}
+
+async function broadcastStorefrontUpdate() {
+  if (!storefrontEventClients.size) return;
+  try {
+    const update = { ...await readProductConfig(), storefront: await readStorefrontSettings() };
+    const event = `data: ${JSON.stringify(update)}\n\n`;
+    for (const client of storefrontEventClients) {
+      try { client.write(event); } catch { storefrontEventClients.delete(client); }
+    }
+  } catch (error) { console.error("Storefront live update failed:", error); }
+}
+
+let storefrontBroadcastTimer;
+function scheduleStorefrontBroadcast() {
+  invalidateProductConfigCache();
+  invalidateStorefrontSettingsCache();
+  clearTimeout(storefrontBroadcastTimer);
+  storefrontBroadcastTimer = setTimeout(() => { void broadcastStorefrontUpdate(); }, 120);
+}
+
+function startStorefrontRealtime() {
+  if (!supabaseConfigured() || storefrontRealtimeChannel) return;
+  storefrontRealtimeChannel = getServiceClient().channel("c4c-catalog-live")
+    .on("postgres_changes", { event: "*", schema: "public", table: "products" }, scheduleStorefrontBroadcast)
+    .on("postgres_changes", { event: "*", schema: "public", table: "product_size_sets" }, scheduleStorefrontBroadcast)
+    .on("postgres_changes", { event: "*", schema: "public", table: "product_size_set_rows" }, scheduleStorefrontBroadcast)
+    .on("postgres_changes", { event: "*", schema: "public", table: "store_settings", filter: "key=eq.storefront" }, scheduleStorefrontBroadcast)
+    .subscribe((status, error) => {
+      if (status === "SUBSCRIBED") console.log("Supabase Realtime connected: catalog tables and storefront settings");
+      else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") console.error("Supabase Realtime connection failed:", error?.message || status);
+    });
+}
+
+async function readJsonBody(request, limit = 64 * 1024) {
+  const chunks = [];
+  let bytes = 0;
+  for await (const chunk of request) { bytes += chunk.length; if (bytes > limit) throw new Error("คำขอใหญ่เกินกำหนด"); chunks.push(chunk); }
+  return JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
+}
+
+function orderNumber() {
+  const date = new Date();
+  const day = `${date.getFullYear()}${String(date.getMonth() + 1).padStart(2, "0")}${String(date.getDate()).padStart(2, "0")}`;
+  return `C4C-${day}-${randomUUID().slice(0, 6).toUpperCase()}`;
+}
+
+async function readLocalOrders() {
+  try { const orders = JSON.parse(await readFile(ordersPath, "utf8")); return Array.isArray(orders) ? orders : []; }
+  catch (error) { if (error?.code === "ENOENT") return []; throw error; }
+}
+
+async function saveLocalOrders(orders) {
+  const temporaryPath = `${ordersPath}.${randomUUID()}.tmp`;
+  await writeFile(temporaryPath, `${JSON.stringify(orders, null, 2)}\n`, "utf8");
+  await rename(temporaryPath, ordersPath);
 }
 
 function isAllowedProductImageUrl(value) {
@@ -339,6 +599,18 @@ async function handleRequest(request, response) {
     return;
   }
 
+  if (url.pathname === "/account/orders" && request.method === "GET") {
+    sendHtml(response, 200, await readFile(resolve(publicRoot, "order-history.html"), "utf8"));
+    return;
+  }
+
+  if (url.pathname === "/order-history.js" && request.method === "GET") {
+    const script = await readFile(resolve(publicRoot, "order-history.js"));
+    response.writeHead(200, { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-store, max-age=0", "content-length": script.length });
+    response.end(request.method === "HEAD" ? undefined : script);
+    return;
+  }
+
   if (url.pathname === "/account.js" && request.method === "GET") {
     const script = await readFile(resolve(publicRoot, "account.js"));
     response.writeHead(200, { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-store, max-age=0", "content-length": script.length });
@@ -347,8 +619,33 @@ async function handleRequest(request, response) {
   }
 
   if (url.pathname === "/api/auth/session" && request.method === "GET") {
-    const user = await currentAuthUser(request, response);
-    sendJson(response, 200, { authenticated: Boolean(user), authConfigured: authConfigured(), user });
+    try {
+      const user = await currentAuthUser(request, response);
+      sendJson(response, 200, { authenticated: Boolean(user), authConfigured: authConfigured(), user });
+    } catch (error) {
+      console.warn("Account session lookup temporarily failed:", error?.name || "Error");
+      sendJson(response, 503, { error: "ระบบบัญชีตอบสนองช้า กรุณาลองใหม่อีกครั้ง", temporary: true });
+    }
+    return;
+  }
+
+  if (url.pathname === "/api/account/orders" && request.method === "GET") {
+    try {
+      const user = await currentAuthUser(request, response);
+      if (!user || user.sub === "local-development") { sendJson(response, 401, { error: "กรุณาเข้าสู่ระบบเพื่อดูประวัติการสั่งซื้อ" }); return; }
+      const fields = "id, order_number, customer_id, customer_name, customer_email, phone, shipping_address, fulfillment_method, shipping_fee, additional_contact, items, total, currency, status, tracking_number, admin_note, created_at";
+      if (supabaseConfigured()) {
+        const { data, error } = await getServiceClient().from("orders").select(fields).eq("customer_id", user.sub).order("created_at", { ascending: false }).limit(200);
+        if (error) throw error;
+        sendJson(response, 200, { orders: data || [] });
+        return;
+      }
+      const orders = (await readLocalOrders()).filter((order) => order.customer_id === user.sub).slice(0, 200);
+      sendJson(response, 200, { orders });
+    } catch (error) {
+      console.error("Customer order history read failed:", error);
+      sendJson(response, 503, { error: "โหลดประวัติการสั่งซื้อไม่สำเร็จ กรุณาลองใหม่" });
+    }
     return;
   }
 
@@ -412,11 +709,20 @@ async function handleRequest(request, response) {
     return;
   }
 
-  if (url.pathname === "/admin" || url.pathname === "/admin/products") {
+  if (["/admin", "/admin/products", "/admin/users", "/admin/orders", "/admin/content"].includes(url.pathname)) {
     if (!(await hasAdminAccess(request, response))) { response.writeHead(302, { location: "/account?admin=required", "cache-control": "no-store" }); response.end(); return; }
-    const page = await readFile(adminPagePath);
-    response.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store, max-age=0", "content-length": page.length });
-    response.end(request.method === "HEAD" ? undefined : page);
+    const tab = { "/admin/products": "products", "/admin/users": "users", "/admin/orders": "orders", "/admin/content": "content" }[url.pathname];
+    if (tab) { response.writeHead(302, { location: `/admin?tab=${tab}`, "cache-control": "no-store, max-age=0" }); response.end(); return; }
+    sendHtml(response, 200, await readFile(resolve(publicRoot, "admin/index.html"), "utf8"));
+    return;
+  }
+
+  if (["/admin/admin.js", "/admin/admin.css"].includes(url.pathname) && request.method === "GET") {
+    if (!(await hasAdminAccess(request, response))) { response.writeHead(302, { location: "/account?admin=required", "cache-control": "no-store" }); response.end(); return; }
+    const file = resolve(publicRoot, url.pathname.slice(1));
+    const content = await readFile(file);
+    response.writeHead(200, { "content-type": mime[extname(file).toLowerCase()], "cache-control": "no-store, max-age=0", "content-length": content.length });
+    response.end(content);
     return;
   }
 
@@ -445,14 +751,161 @@ async function handleRequest(request, response) {
   }
 
   if (url.pathname === "/api/products" && request.method === "GET") {
-    try { sendJson(response, 200, await readProductConfig()); }
+    try { sendJson(response, 200, { ...await readProductConfig(), storefront: await readStorefrontSettings() }); }
     catch (error) { console.error("Product config read failed:", error); sendJson(response, 500, { error: "อ่าน config สินค้าไม่สำเร็จ" }); }
+    return;
+  }
+
+  if (url.pathname === "/api/storefront" && request.method === "GET") {
+    try { sendJson(response, 200, { settings: await readStorefrontSettings() }); }
+    catch (error) { console.error("Storefront config read failed:", error); sendJson(response, 500, { error: "อ่านการตั้งค่าหน้าร้านไม่สำเร็จ" }); }
+    return;
+  }
+
+  if (url.pathname === "/api/storefront/events" && request.method === "GET") {
+    response.writeHead(200, { "content-type": "text/event-stream; charset=utf-8", "cache-control": "no-cache, no-transform", connection: "keep-alive", "x-accel-buffering": "no" });
+    response.socket?.setTimeout(0);
+    storefrontEventClients.add(response);
+    const heartbeat = setInterval(() => { if (!response.destroyed) response.write(": keepalive\n\n"); }, 25000);
+    request.on("close", () => { clearInterval(heartbeat); storefrontEventClients.delete(response); });
+    response.on("close", () => { clearInterval(heartbeat); storefrontEventClients.delete(response); });
+    try { response.write(`data: ${JSON.stringify({ ...await readProductConfig(), storefront: await readStorefrontSettings() })}\n\n`); }
+    catch (error) { console.error("Storefront live connection bootstrap failed:", error); }
+    return;
+  }
+
+  if (url.pathname === "/api/orders" && request.method === "POST") {
+    try {
+      const payload = await readJsonBody(request, 9 * 1024 * 1024);
+      const customerName = String(payload.customerName || "").trim().slice(0, 160);
+      const customerEmail = String(payload.customerEmail || "").trim().toLowerCase().slice(0, 254);
+      const phone = String(payload.phone || "").trim().slice(0, 32);
+      const shippingAddress = Object.fromEntries(["address1", "address2", "district", "province", "postalCode"].map((key) => [key, String(payload.shippingAddress?.[key] || "").trim().slice(0, 180)]));
+      if (customerName.length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail) || phone.length < 8) throw new Error("กรุณากรอกชื่อ อีเมล และเบอร์โทรให้ครบ");
+      const storefront = await readStorefrontSettings();
+      if (!storefront.sellingEnabled) { sendJson(response, 409, { error: "ร้านปิดรับคำสั่งซื้อชั่วคราว" }); return; }
+      if (!storefront.bankName || !storefront.bankAccountName || !storefront.bankAccountNumber) { sendJson(response, 409, { error: "ร้านยังไม่ได้ตั้งค่าบัญชีรับโอน กรุณาติดต่อร้านค้า" }); return; }
+      if (!payload.paymentSlip?.data) throw new Error("กรุณาแนบสลิปโอนเงิน");
+      const fulfillmentMethod = payload.fulfillmentMethod === "shipping" ? "shipping" : "pickup";
+      const shippingFee = fulfillmentMethod === "shipping" ? Number(storefront.shippingFee || 0) : 0;
+      if (fulfillmentMethod === "shipping" && (!shippingAddress.address1 || !shippingAddress.province || !shippingAddress.postalCode)) throw new Error("กรุณากรอกที่อยู่จัดส่ง จังหวัด และรหัสไปรษณีย์ให้ครบ");
+      const config = await readProductConfig();
+      if (!Array.isArray(payload.items) || !payload.items.length || payload.items.length > 40) throw new Error("ไม่พบสินค้าในตะกร้า");
+      const orderItems = payload.items.map((item) => {
+        const product = config.products.find((candidate) => candidate.handle === item.handle && candidate.visible && candidate.available);
+        const quantity = Number(item.quantity);
+        if (!product || !product.sizes.includes(item.size) || !Number.isInteger(quantity) || quantity < 1 || quantity > 99) throw new Error("มีสินค้าในตะกร้าที่ไม่พร้อมขาย กรุณาตรวจรายการอีกครั้ง");
+        return { handle: product.handle, name: product.name, sku: product.sku, size: item.size, quantity, price: Number(product.price), image: product.images[0]?.url || "" };
+      });
+      const total = orderItems.reduce((sum, item) => sum + item.price * item.quantity, 0) + shippingFee;
+      let paymentSlipPath = "";
+      if (payload.paymentSlip?.data) {
+        const allowedSlipTypes = new Map([["image/jpeg", ".jpg"], ["image/png", ".png"], ["image/webp", ".webp"]]);
+        const extension = allowedSlipTypes.get(payload.paymentSlip.type);
+        if (!extension || typeof payload.paymentSlip.data !== "string") throw new Error("สลิปต้องเป็นไฟล์ JPG, PNG หรือ WEBP");
+        const slipData = Buffer.from(payload.paymentSlip.data, "base64");
+        if (!slipData.length || slipData.length > 6 * 1024 * 1024) throw new Error("สลิปต้องมีขนาดไม่เกิน 6 MB");
+        const validSignature = (payload.paymentSlip.type === "image/jpeg" && slipData.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff])))
+          || (payload.paymentSlip.type === "image/png" && slipData.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])))
+          || (payload.paymentSlip.type === "image/webp" && slipData.toString("ascii", 0, 4) === "RIFF" && slipData.toString("ascii", 8, 12) === "WEBP");
+        if (!validSignature) throw new Error("รูปแบบไฟล์สลิปไม่ถูกต้อง");
+        paymentSlipPath = `${randomUUID()}${extension}`;
+        if (supabaseConfigured()) {
+          await ensurePaymentSlipBucket();
+          const { error } = await getServiceClient().storage.from("c4c-payment-slips").upload(paymentSlipPath, slipData, { contentType: payload.paymentSlip.type, upsert: false });
+          if (error) throw error;
+        } else {
+          await mkdir(paymentSlipsPath, { recursive: true });
+          await writeFile(resolve(paymentSlipsPath, paymentSlipPath), slipData, { flag: "wx" });
+        }
+      }
+      let customerId = null;
+      try { const user = await currentAuthUser(request, response); if (user?.sub && user.sub !== "local-development") customerId = user.sub; } catch { /* allow guest checkout */ }
+      const order = { id: randomUUID(), order_number: orderNumber(), customer_id: customerId, customer_name: customerName, customer_email: customerEmail, phone, shipping_address: shippingAddress, fulfillment_method: fulfillmentMethod, shipping_fee: shippingFee, additional_contact: String(payload.additionalContact || "").trim().slice(0, 180), payment_slip_path: paymentSlipPath, items: orderItems, total, currency: config.currency || "THB", status: "pending", tracking_number: "", admin_note: "", created_at: new Date().toISOString() };
+      if (supabaseConfigured()) {
+        const { error } = await getServiceClient().from("orders").insert(order);
+        if (error) throw error;
+      } else {
+        const orders = await readLocalOrders();
+        orders.unshift(order);
+        await saveLocalOrders(orders);
+      }
+      sendJson(response, 201, { ok: true, order: { id: order.id, orderNumber: order.order_number, status: order.status, total: order.total, currency: order.currency } });
+    } catch (error) { console.error("Order creation failed:", error); sendJson(response, 400, { error: error instanceof Error ? error.message : "บันทึกคำสั่งซื้อไม่สำเร็จ" }); }
     return;
   }
 
   if (url.pathname.startsWith("/api/admin/")) {
     if (url.pathname === "/api/admin/users" && !supabaseConfigured()) { sendJson(response, 503, { error: "ต้องตั้งค่า Supabase ก่อนจัดการ role ผู้ใช้" }); return; }
-    if (!(await hasAdminAccess(request, response))) { sendJson(response, 403, { error: "ต้องเข้าสู่ระบบด้วยบัญชีแอดมินก่อน" }); return; }
+    let adminAccess;
+    try { adminAccess = await hasAdminAccess(request, response); }
+    catch (error) {
+      console.error("Admin authentication check failed:", error);
+      sendJson(response, 503, { error: "ตรวจสอบสิทธิ์แอดมินกับ Supabase ไม่สำเร็จ การบันทึกยังไม่เกิดขึ้น กรุณาลองอีกครั้ง" });
+      return;
+    }
+    if (!adminAccess) { sendJson(response, 403, { error: "ต้องเข้าสู่ระบบด้วยบัญชีแอดมินก่อน" }); return; }
+    if (url.pathname === "/api/admin/storefront" && request.method === "GET") {
+      try { sendJson(response, 200, { settings: await readStorefrontSettings() }); }
+      catch (error) { sendJson(response, 500, { error: error instanceof Error ? error.message : "อ่านค่าหน้าร้านไม่สำเร็จ" }); }
+      return;
+    }
+    if (url.pathname === "/api/admin/storefront" && request.method === "PUT") {
+      try { const settings = await saveStorefrontSettings(await readJsonBody(request, 16 * 1024)); sendJson(response, 200, { ok: true, settings }); }
+      catch (error) { sendJson(response, 400, { error: error instanceof Error ? error.message : "บันทึกค่าหน้าร้านไม่สำเร็จ" }); }
+      return;
+    }
+    if (url.pathname === "/api/admin/orders" && request.method === "GET") {
+      if (!supabaseConfigured()) { sendJson(response, 200, { orders: await readLocalOrders(), storage: "local" }); return; }
+      const { data, error } = await getServiceClient().from("orders").select("*").order("created_at", { ascending: false }).limit(1000);
+      if (error) { sendJson(response, 503, { error: "อ่านคำสั่งซื้อไม่ได้ ตรวจว่ารันไฟล์ supabase/orders.sql แล้ว" }); return; }
+      sendJson(response, 200, { orders: data || [], storage: "supabase" });
+      return;
+    }
+    const slipRoute = url.pathname.match(/^\/api\/admin\/orders\/([0-9a-f-]{36})\/slip$/i);
+    if (slipRoute && request.method === "GET") {
+      try {
+        let order;
+        if (supabaseConfigured()) {
+          const { data, error } = await getServiceClient().from("orders").select("payment_slip_path").eq("id", slipRoute[1]).maybeSingle();
+          if (error) throw error;
+          order = data;
+        } else order = (await readLocalOrders()).find((entry) => entry.id === slipRoute[1]);
+        if (!order?.payment_slip_path) { response.writeHead(404); response.end("ไม่พบสลิป"); return; }
+        if (supabaseConfigured()) {
+          const { data, error } = await getServiceClient().storage.from("c4c-payment-slips").createSignedUrl(order.payment_slip_path, 60);
+          if (error) throw error;
+          response.writeHead(302, { location: data.signedUrl, "cache-control": "no-store" }); response.end(); return;
+        }
+        const filePath = resolve(paymentSlipsPath, basename(order.payment_slip_path));
+        if (!filePath.startsWith(paymentSlipsPath + sep)) throw new Error("เส้นทางไฟล์ไม่ถูกต้อง");
+        const data = await readFile(filePath);
+        const contentType = filePath.endsWith(".png") ? "image/png" : filePath.endsWith(".webp") ? "image/webp" : "image/jpeg";
+        response.writeHead(200, { "content-type": contentType, "cache-control": "private, no-store", "content-length": data.length }); response.end(data); return;
+      } catch (error) { sendJson(response, 500, { error: error instanceof Error ? error.message : "เปิดสลิปไม่สำเร็จ" }); return; }
+    }
+    const orderUpdate = url.pathname.match(/^\/api\/admin\/orders\/([0-9a-f-]{36})$/i);
+    if (orderUpdate && request.method === "PATCH") {
+      try {
+        const payload = await readJsonBody(request, 8 * 1024);
+        const allowedStatuses = ["pending", "paid", "processing", "shipped", "completed", "cancelled"];
+        if (!allowedStatuses.includes(payload.status)) throw new Error("สถานะคำสั่งซื้อไม่ถูกต้อง");
+        const patch = { status: payload.status, tracking_number: String(payload.trackingNumber || "").trim().slice(0, 120), admin_note: String(payload.adminNote || "").trim().slice(0, 1000), updated_at: new Date().toISOString() };
+        let data;
+        if (supabaseConfigured()) {
+          const { data: updated, error } = await getServiceClient().from("orders").update(patch).eq("id", orderUpdate[1]).select("id, order_number, status, tracking_number, admin_note").maybeSingle();
+          if (error) throw error;
+          data = updated;
+        } else {
+          const orders = await readLocalOrders();
+          const index = orders.findIndex((order) => order.id === orderUpdate[1]);
+          if (index >= 0) { orders[index] = { ...orders[index], ...patch }; await saveLocalOrders(orders); data = orders[index]; }
+        }
+        if (!data) { sendJson(response, 404, { error: "ไม่พบคำสั่งซื้อ" }); return; }
+        sendJson(response, 200, { ok: true, order: data });
+      } catch (error) { sendJson(response, 400, { error: error instanceof Error ? error.message : "อัปเดตคำสั่งซื้อไม่สำเร็จ" }); }
+      return;
+    }
     if (url.pathname === "/api/admin/products" && request.method === "PUT") {
       try {
         const chunks = [];
@@ -461,35 +914,6 @@ async function handleRequest(request, response) {
         const config = await saveProductConfig(JSON.parse(Buffer.concat(chunks).toString("utf8")));
         sendJson(response, 200, { ok: true, config });
       } catch (error) { sendJson(response, 400, { error: error instanceof Error ? error.message : "บันทึก config ไม่สำเร็จ" }); }
-      return;
-    }
-    if (url.pathname === "/api/admin/upload" && request.method === "POST") {
-      try {
-        const chunks = [];
-        let bytes = 0;
-        for await (const chunk of request) { bytes += chunk.length; if (bytes > MAX_PRODUCT_IMAGE_BYTES * 1.5) throw new Error("ไฟล์ใหญ่เกิน 8 MB"); chunks.push(chunk); }
-        const payload = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-        const allowed = new Map([["image/png", ".png"], ["image/jpeg", ".jpg"], ["image/webp", ".webp"], ["image/avif", ".avif"]]);
-        const extension = allowed.get(payload.type);
-        if (!extension || typeof payload.data !== "string") throw new Error("รองรับไฟล์ PNG, JPG, WEBP หรือ AVIF เท่านั้น");
-        const data = Buffer.from(payload.data, "base64");
-        if (!data.length || data.length > MAX_PRODUCT_IMAGE_BYTES) throw new Error("ไฟล์ต้องมีขนาดไม่เกิน 8 MB");
-        const originalName = basename(String(payload.name || "image")).replace(/[^a-z0-9._-]/gi, "-").slice(-60);
-        const fileName = `${Date.now()}-${randomUUID().slice(0, 8)}-${originalName.replace(/\.[^.]+$/, "")}${extension}`;
-        let imageUrl;
-        if (supabaseConfigured()) {
-          const storage = getServiceClient().storage.from(productImageBucket);
-          const { error } = await storage.upload(fileName, data, { contentType: payload.type, cacheControl: "3600", upsert: false });
-          if (error) throw error;
-          imageUrl = storage.getPublicUrl(fileName).data.publicUrl;
-        } else {
-          const assetsDir = resolve(publicRoot, "c4c/products");
-          await mkdir(assetsDir, { recursive: true });
-          await writeFile(resolve(assetsDir, fileName), data, { flag: "wx" });
-          imageUrl = `/c4c/products/${fileName}`;
-        }
-        sendJson(response, 201, { ok: true, image: { url: imageUrl, alt: originalName } });
-      } catch (error) { sendJson(response, 400, { error: error instanceof Error ? error.message : "อัปโหลดไม่สำเร็จ" }); }
       return;
     }
     if (url.pathname === "/api/admin/users" && request.method === "GET") {
@@ -537,6 +961,11 @@ async function handleRequest(request, response) {
   }
 
   try {
+    if (url.pathname === "/checkout" && request.method === "GET") {
+      const html = await readFile(resolve(publicRoot, "checkout.html"));
+      response.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "content-length": html.length });
+      response.end(request.method === "HEAD" ? undefined : html); return;
+    }
     if (url.pathname.startsWith("/c4c/")) {
       const file = resolve(publicRoot, url.pathname.slice(1));
       if (!file.startsWith(publicRoot + sep)) throw new Error("Invalid local asset path");
@@ -621,4 +1050,5 @@ createServer((request, response) => {
   });
 }).listen(port, "0.0.0.0", () => {
   console.log(`C4C Store local preview: http://localhost:${port}/`);
+  startStorefrontRealtime();
 });

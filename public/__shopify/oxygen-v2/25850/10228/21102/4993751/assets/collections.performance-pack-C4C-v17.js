@@ -2579,7 +2579,9 @@ function jt({
     f.current = o;
   }, [o]);
   let x = {
-    targetFPS: 60,
+    // Keep Lenis and wheel input at 60 Hz while drawing the full-screen WebGL
+    // decoration at a lighter cadence on slower laptops and phones.
+    targetFPS: 45,
     rootBoneName: `Bone`,
     camera: { FOV: 70, near: 0.2, far: 2 },
     dracoPath: `https://www.unpkg.com/three@0.157.0/examples/jsm/libs/draco/`,
@@ -2605,7 +2607,7 @@ function jt({
       C = Ue(),
       w = [],
       T = [],
-      D = Math.min(window.devicePixelRatio || 1, 1.5),
+      D = Math.min(window.devicePixelRatio || 1, 1.25),
       A = new _e(),
       N = new ae(x.camera.FOV, o / u, C * x.camera.near, C * x.camera.far);
     ((N.position.z = C), (y.current ||= new ne()), (b.current ||= new j()));

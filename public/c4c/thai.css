@@ -210,6 +210,28 @@ body {
   display: none !important;
 }
 
+/* Keep the store identity at the left; remove the original shop/about nav group. */
+#header > div > div {
+  justify-content: flex-start !important;
+  gap: 20px;
+}
+#header > div > div > div:first-child {
+  display: none !important;
+}
+#header > div > div > div:nth-child(2) {
+  width: auto !important;
+  flex: 0 0 auto;
+  margin-right: auto;
+}
+#header > div > div > div:last-child {
+  flex: 0 0 auto !important;
+  gap: clamp(24px, 3vw, 44px) !important;
+}
+@media (max-width: 640px) {
+  #header > div > div > div:last-child { gap: 28px !important; }
+}
+
+
 /* Keep only the two C4C social links and give them equal space. */
 .footer-social-link-wrapper {
   width: 50% !important;
@@ -219,4 +241,10 @@ ul:has(.footer-social-link-wrapper) .footer-social-link-wrapper:first-child {
 }
 ul:has(.footer-social-link-wrapper) .footer-social-link-wrapper:last-child {
   border-right: 0;
+}
+
+/* Hide the floating C4C 2026 circular stamp. */
+body div:has(> a[aria-label="C4C 2026"]),
+body div:has(> a[aria-label="C4C 2026"] svg[aria-label="C4C 2026"]) {
+  display: none !important;
 }

@@ -66,7 +66,6 @@
   }
 
   function renderPayment() {
-    const configured = Boolean(state.settings.bankName && state.settings.bankAccountName && state.settings.bankAccountNumber);
     $("#checkout-step-1").innerHTML = `<div class="checkout-grid">
       <div class="column summary-column">
         <section class="box">
@@ -86,43 +85,71 @@
         </section>
         ${summary()}
       </div>
-      <div class="column payment-column">
-        <section class="box">
-          <div class="section-title"><span class="slash">//</span><h2>บัญชีสำหรับโอนเงิน</h2></div>
-          ${configured ? `<div class="account-grid">
-            <div class="account-row"><span>ธนาคาร</span><strong>${esc(state.settings.bankName)}</strong></div>
-            <div class="account-row"><span>ชื่อบัญชี</span><strong>${esc(state.settings.bankAccountName)}</strong></div>
-            <div class="account-row"><span>เลขบัญชี</span><strong>${esc(state.settings.bankAccountNumber)}</strong></div>
-          </div>` : `<div class="missing-account">ยังไม่มีข้อมูลบัญชีรับโอน กรุณาติดต่อร้านค้า</div>`}
-        </section>
-        <div class="actions"><a class="button" href="/">กลับไปเลือกสินค้า</a><button class="button primary" id="to-slip" ${!configured ? "disabled" : ""}>ถัดไป <span aria-hidden="true">→</span></button></div>
-      </div>
-    </div>`;
+    </div>
+    <div class="actions checkout-step-actions"><a class="button" href="/">← กลับ</a><button class="button primary" id="to-slip">ถัดไป <span aria-hidden="true">→</span></button></div>`;
 
     $$('input[name="fulfillment"]').forEach((input) => input.addEventListener("change", () => {
       state.method = input.value;
       renderPayment();
     }));
     $("#to-slip")?.addEventListener("click", () => {
-      if (!configured) return;
       renderSlip();
       setStep(2);
     });
   }
 
   function renderSlip() {
+    const configured = Boolean(state.settings.bankName && state.settings.bankAccountName && state.settings.bankAccountNumber);
     $("#checkout-step-2").innerHTML = `<div class="slip-step-layout">
+      <section class="box transfer-account-box">
+        <div class="section-title"><span class="slash">//</span><h2>โอนยอด</h2></div>
+        <p class="subcopy">โอนเงิน <strong class="slip-total">${money(total())}</strong> ไปยังบัญชีนี้ จากนั้นแนบสลิปเพื่อดำเนินการต่อ</p>
+        ${configured ? `<div class="account-grid">
+          <div class="account-row"><span>ธนาคาร</span><strong>${esc(state.settings.bankName)}</strong></div>
+          <div class="account-row"><span>ชื่อบัญชี</span><strong>${esc(state.settings.bankAccountName)}</strong></div>
+          <div class="account-row account-number-row"><span>เลขบัญชี</span><div class="account-number-value"><strong>${esc(state.settings.bankAccountNumber)}</strong><button type="button" class="copy-account-button" aria-label="คัดลอกเลขบัญชี">คัดลอก</button></div></div>
+        </div>` : `<div class="missing-account">ยังไม่มีข้อมูลบัญชีรับโอน กรุณาติดต่อร้านค้า</div>`}
+      </section>
       <section class="box slip-box">
         <div class="section-title"><span class="slash">//</span><h2>แนบสลิปโอนเงิน</h2></div>
-        <p class="subcopy">ยอดที่ต้องชำระ <strong class="slip-total">${money(total())}</strong></p>
+        <p class="subcopy">รองรับ JPG, PNG หรือ WEBP</p>
         <div id="slip-upload-area"></div>
       </section>
       <aside class="box slip-order-summary"><h2>สรุปคำสั่งซื้อ</h2><div class="total-row grand"><span>ยอดรวม</span><strong>${money(total())}</strong></div></aside>
-      <div class="actions slip-actions"><button type="button" class="button" id="back-payment">← กลับ</button><button type="button" class="button primary" id="to-recipient">ถัดไป <span aria-hidden="true">→</span></button></div>
+      <div class="actions slip-actions"><button type="button" class="button" id="back-payment">← กลับ</button><button type="button" class="button primary" id="to-recipient" ${configured ? "" : "disabled"}>ถัดไป <span aria-hidden="true">→</span></button></div>
     </div>`;
     drawSlipUpload();
+    $(".copy-account-button")?.addEventListener("click", async (event) => {
+      const button = event.currentTarget;
+      const accountNumber = String(state.settings.bankAccountNumber || "");
+      try {
+        if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(accountNumber);
+        else {
+          const field = document.createElement("textarea");
+          field.value = accountNumber;
+          field.setAttribute("readonly", "");
+          field.style.cssText = "position:fixed;left:-9999px;opacity:0";
+          document.body.append(field);
+          field.select();
+          const copied = document.execCommand("copy");
+          field.remove();
+          if (!copied) throw new Error("คัดลอกไม่ได้");
+        }
+        button.textContent = "คัดลอกแล้ว";
+        button.classList.add("copied");
+        window.setTimeout(() => {
+          if (!button.isConnected) return;
+          button.textContent = "คัดลอก";
+          button.classList.remove("copied");
+        }, 1800);
+      } catch {
+        button.textContent = "คัดลอกไม่สำเร็จ";
+        window.setTimeout(() => { if (button.isConnected) button.textContent = "คัดลอก"; }, 2200);
+      }
+    });
     $("#back-payment").addEventListener("click", () => { renderPayment(); setStep(1); });
     $("#to-recipient").addEventListener("click", () => {
+      if (!configured) { notice("ยังไม่มีข้อมูลบัญชีรับโอน กรุณาติดต่อร้านค้า"); return; }
       if (!state.slip) { notice("กรุณาแนบสลิปก่อนดำเนินการต่อ"); return; }
       renderRecipient();
       setStep(3);
@@ -177,7 +204,6 @@
         <label class="field"><span>ชื่อ-นามสกุล <i>*</i></span><input name="customerName" autocomplete="name" required maxlength="160" placeholder="ชื่อและนามสกุล"></label>
         <label class="field"><span>เบอร์โทรศัพท์ <i>*</i></span><input name="phone" type="tel" autocomplete="tel" required minlength="8" maxlength="32" placeholder="เบอร์โทรศัพท์"></label>
         <label class="field"><span>อีเมล <i>*</i></span><input name="customerEmail" type="email" autocomplete="email" required maxlength="254" placeholder="อีเมลสำหรับติดต่อ"></label>
-        <label class="field"><span>ชื่อสกรีนบนเสื้อ</span><input name="namePrint" maxlength="80" placeholder="ภาษาอังกฤษ (ถ้ามี)"></label>
         <label class="field wide"><span>ช่องทางติดต่ออื่น</span><input name="additionalContact" maxlength="180" placeholder="Facebook, Instagram หรือ LINE (ถ้ามี)"></label>
         ${addressRequired ? `<label class="field wide"><span>ที่อยู่จัดส่ง <i>*</i></span><textarea name="address1" autocomplete="street-address" required placeholder="บ้านเลขที่ ถนน แขวง/ตำบล"></textarea></label>
           <label class="field"><span>อำเภอ / เขต <i>*</i></span><input name="district" autocomplete="address-level2" required maxlength="180"></label>
@@ -205,7 +231,6 @@
         customerName: customer.customerName,
         customerEmail: customer.customerEmail,
         phone: customer.phone,
-        namePrint: customer.namePrint,
         additionalContact: customer.additionalContact,
         fulfillmentMethod: state.method,
         shippingAddress: { address1: customer.address1, address2: customer.address2, district: customer.district, province: customer.province, postalCode: customer.postalCode },

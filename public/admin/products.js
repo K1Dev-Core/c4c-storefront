@@ -125,29 +125,6 @@
     status("ลบจากรายการแล้ว · กดบันทึกเพื่อยืนยัน");
   });
 
-  byId("upload").addEventListener("change", async (event) => {
-    const files = [...event.target.files];
-    for (const file of files) {
-      if (file.size > 8 * 1024 * 1024) { status(`${file.name}: ไฟล์เกิน 8 MB`, true); continue; }
-      try {
-        const base64 = await new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result).split(",")[1]); reader.onerror = reject; reader.readAsDataURL(file); });
-        const response = await fetch("/api/admin/upload", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: file.name, type: file.type, data: base64 }) });
-        const result = await response.json();
-        if (!response.ok) throw new Error(result.error || "อัปโหลดไม่สำเร็จ");
-        if (byId("upload-target").value === "frame") {
-          byId("frame-url").value = result.image.url; byId("frame-alt").value = file.name;
-        } else if (byId("upload-target").value === "side") {
-          byId("side-url").value = result.image.url; byId("side-alt").value = file.name;
-        } else {
-          const area = byId("images").querySelector("textarea");
-          area.value += `${area.value ? "\n" : ""}${result.image.url} | ${file.name}`;
-        }
-        saveFormToState(); renderPreview(activeProduct());
-        status(`อัปโหลด ${file.name} แล้ว · กดบันทึกเพื่อใช้รูปนี้`);
-      } catch (error) { status(error.message, true); }
-    }
-    event.target.value = "";
-  });
 
   load();
 })();

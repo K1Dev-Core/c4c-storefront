@@ -1,9 +1,46 @@
 (() => {
-  const logoSrc = "/c4c/c4c-store-logo-2026.png";
+  const logoSrc = "/c4c/c4c-logo-white.png";
   const socialProfiles = {
     instagram: "https://www.instagram.com/C4CStore/",
     facebook: "https://www.facebook.com/C4CStore/",
   };
+  let storefront = {};
+  let canTouchDom = false;
+
+  function applyStorefrontText() {
+    const settings = storefront;
+    if (settings.announcement) {
+      document.querySelectorAll(".c4c-announcement span").forEach((message) => { const text = ` ${settings.announcement} `; if (message.textContent !== text) message.textContent = text; });
+    }
+    if (settings.heroTitle) {
+      document.querySelectorAll(".performance-pack__hero-placeholder-text, .performance-pack__hero-text").forEach((node) => {
+        if (node.textContent.trim() === "คอลเลกชันเสื้อผ้า" || node.dataset.c4cHeroTitle === "true") { if (node.textContent !== settings.heroTitle) node.textContent = settings.heroTitle; node.dataset.c4cHeroTitle = "true"; }
+      });
+    }
+    if (settings.heroCopy) {
+      document.querySelectorAll(".performance-pack__hero-text").forEach((node) => {
+        if (node.textContent.includes("เสื้อตัวนี้ใส่แล้ว") || node.dataset.c4cHeroCopy === "true") { const copy = settings.heroCopy.split(/\r?\n/).map((line) => line.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c])).join("<br>"); if (node.innerHTML !== copy) node.innerHTML = copy; node.dataset.c4cHeroCopy = "true"; }
+      });
+    }
+    if (settings.slogan) {
+      document.querySelectorAll(".performance-pack__ticker-content > span:not([aria-hidden='true'])").forEach((node, index) => { if (index % 2 === 1 && node.textContent !== settings.slogan) node.textContent = settings.slogan; });
+    }
+    if (settings.tickerTitle) {
+      document.querySelectorAll(".performance-pack__ticker-content > span:not([aria-hidden='true'])").forEach((node, index) => { if (index % 2 === 0 && node.textContent !== settings.tickerTitle) node.textContent = settings.tickerTitle; });
+    }
+    if (settings.about) {
+      document.querySelectorAll("footer .max-w-\\[58ch\\], footer [data-c4c-about]").forEach((block) => {
+        const lines = settings.about.split(/\r?\n/);
+        const heading = block.querySelector("h2"); const copy = block.querySelector("p");
+        const headingText = lines.shift() || "";
+        const copyText = lines.join(" ");
+        if (heading && heading.textContent !== headingText) heading.textContent = headingText;
+        if (copy && copy.textContent !== copyText) copy.textContent = copyText;
+        block.dataset.c4cAbout = "true";
+      });
+    }
+    if (settings.socialText) document.querySelectorAll("footer p").forEach((paragraph) => { if (paragraph.textContent.includes("ติดตาม C4C ได้ทาง") || paragraph.dataset.c4cSocial === "true") { if (paragraph.textContent !== settings.socialText) paragraph.textContent = settings.socialText; paragraph.dataset.c4cSocial = "true"; } });
+  }
 
   function installLogo(anchor, widthClass) {
     if (!anchor) return;
@@ -22,8 +59,8 @@
 
   function normalizeFooter() {
     document.querySelectorAll(".c4c-announcement span").forEach((message) => {
-      if (message.textContent.trim() !== "C4C 2026 COMING SOON") {
-        message.textContent = " C4C 2026 COMING SOON ";
+      if (message.textContent.trim() !== (storefront.announcement || "C4C 2026 COMING SOON")) {
+        message.textContent = ` ${storefront.announcement || "C4C 2026 COMING SOON"} `;
       }
     });
     document.querySelectorAll(".c4c-announcement p").forEach((separator) => {
@@ -71,10 +108,11 @@
         intro.className = "md:max-w-[58ch]";
         const heading = document.createElement("h2");
         heading.className = "text-xl md:text-2xl font-semibold leading-tight";
-        heading.textContent = "เสื้อหนึ่งตัว อาจเป็นจุดเริ่มต้นของโอกาสอีกมากมาย";
+        heading.textContent = storefront.about?.split(/\r?\n/)[0] || "เสื้อหนึ่งตัว อาจเป็นจุดเริ่มต้นของโอกาสอีกมากมาย";
         const copy = document.createElement("p");
         copy.className = "mt-4 text-base md:text-lg leading-relaxed text-white/80";
-        copy.textContent = "C4C 2026 ไม่ได้เป็นเพียงเสื้อค่าย แต่เป็นส่วนหนึ่งของการส่งต่อความรู้ด้านคอมพิวเตอร์จากพี่ ๆ นิสิตสู่น้อง ๆ ในชุมชน เพราะเราเชื่อว่าทุกการสนับสนุนสามารถสร้างการเปลี่ยนแปลงได้";
+        copy.textContent = storefront.about?.split(/\r?\n/).slice(1).join(" ") || "C4C 2026 ไม่ได้เป็นเพียงเสื้อค่าย แต่เป็นส่วนหนึ่งของการส่งต่อความรู้ด้านคอมพิวเตอร์จากพี่ ๆ นิสิตสู่น้อง ๆ ในชุมชน เพราะเราเชื่อว่าทุกการสนับสนุนสามารถสร้างการเปลี่ยนแปลงได้";
+        intro.dataset.c4cAbout = "true";
         intro.append(heading, copy);
         paragraph.replaceWith(intro);
         return;
@@ -84,22 +122,29 @@
         return;
       }
       if (paragraph.textContent.includes("ติดตามและพูดคุยกับเราได้ที่โซเชียลมีเดีย")) {
-        paragraph.textContent = "ติดตาม C4C ได้ทาง Facebook และ Instagram";
+        const text = storefront.socialText || "ติดตาม C4C ได้ทาง Facebook และ Instagram";
+        if (paragraph.textContent !== text) paragraph.textContent = text;
+        paragraph.dataset.c4cSocial = "true";
       }
       if (paragraph.textContent.includes("ติดตามและแชร์ C4C ได้ทางโซเชียลมีเดีย")) {
-        paragraph.textContent = "ติดตาม C4C ได้ทาง Facebook และ Instagram";
+        const text = "ติดตาม C4C ได้ทาง Facebook และ Instagram";
+        if (paragraph.textContent !== text) paragraph.textContent = text;
       }
     });
+    applyStorefrontText();
   }
 
   // Let React finish hydrating the server-rendered page before adjusting its DOM.
   // Mutating text or replacing footer nodes during hydration triggers React #418.
   const installAfterHydration = () => {
     window.setTimeout(() => {
+      canTouchDom = true;
+      storefront = window.C4CStorefrontSettings || {};
       normalizeFooter();
-      new MutationObserver(normalizeFooter).observe(document.documentElement, { childList: true, subtree: true });
     }, 1800);
   };
+  window.addEventListener("c4c:storefront-updated", (event) => { storefront = event.detail || {}; if (canTouchDom) normalizeFooter(); });
+  fetch("/api/storefront", { cache: "no-store" }).then((response) => response.ok ? response.json() : null).then((result) => { if (!result?.settings) return; storefront = result.settings; if (canTouchDom) normalizeFooter(); }).catch(() => {});
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", installAfterHydration, { once: true });
   } else {

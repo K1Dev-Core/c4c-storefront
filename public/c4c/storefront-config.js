@@ -1,4 +1,5 @@
 (() => {
+  window.C4CStorefrontSettings ||= { sellingEnabled: true };
   const listRoot = () => document.querySelector(".overflow-auto .flex.w-max.h-full.overflow-y-hidden");
   const getMoney = (product) => product.currency === "THB" ? `฿${Number(product.price).toFixed(2)}` : new Intl.NumberFormat("th-TH", { style: "currency", currency: product.currency }).format(Number(product.price));
   const setText = (node, value) => { if (node && node.textContent !== value) node.textContent = value; };
@@ -31,6 +32,7 @@
   function applyConfig(config) {
     window.C4CProducts = config.products || [];
     window.C4CProductConfig = config;
+    window.C4CStorefrontSettings = { sellingEnabled: true, ...(config.storefront || {}) };
     installStyles();
     const productMap = new Map(config.products.map((product) => [product.handle, product]));
     const handled = new Set();
@@ -67,13 +69,13 @@
         const price = title?.nextElementSibling;
         if (price) setText(price, amount);
         const button = card.querySelector("button");
-        if (button) { if (button.dataset.c4cHandle !== handle) button.dataset.c4cHandle = handle; setText(button, product.available ? "ดูสินค้า" : "สินค้าหมด"); button.disabled = !product.available; }
+        if (button) { if (button.dataset.c4cHandle !== handle) button.dataset.c4cHandle = handle; setText(button, window.C4CStorefrontSettings.sellingEnabled === false ? "ปิดรับออเดอร์" : product.available ? "ดูสินค้า" : "สินค้าหมด"); button.disabled = window.C4CStorefrontSettings.sellingEnabled === false || !product.available; }
       });
       grid.querySelectorAll(".md\\:hidden").forEach((card) => {
         const title = card.querySelector(".mb-1"); setText(title, name);
         const price = title?.nextElementSibling; if (price) setText(price, amount);
         const button = card.querySelector("button");
-        if (button) { if (button.dataset.c4cHandle !== handle) button.dataset.c4cHandle = handle; setText(button, product.available ? "ดูสินค้า" : "สินค้าหมด"); button.disabled = !product.available; }
+        if (button) { if (button.dataset.c4cHandle !== handle) button.dataset.c4cHandle = handle; setText(button, window.C4CStorefrontSettings.sellingEnabled === false ? "ปิดรับออเดอร์" : product.available ? "ดูสินค้า" : "สินค้าหมด"); button.disabled = window.C4CStorefrontSettings.sellingEnabled === false || !product.available; }
       });
       grid.querySelectorAll(".performance-pack__shoppable-image").forEach((image) => {
         if (sideImage && image.getAttribute("src") !== sideImage.url) image.setAttribute("src", sideImage.url);
@@ -86,17 +88,33 @@
     // The source bundle already provides nine slots; use six for the catalog and
     // hide the rest so the configured items retain the existing interaction.
     window.dispatchEvent(new CustomEvent("c4c:products-updated", { detail: config }));
+    window.dispatchEvent(new CustomEvent("c4c:storefront-updated", { detail: config.storefront || {} }));
   }
 
-  fetch("/api/products", { cache: "no-store" }).then((response) => {
+  const productConfigRequest = window.C4CProductConfigPromise || (window.C4CProductConfigPromise = fetch("/api/products", { cache: "no-store", signal: AbortSignal.timeout(5000) }).then((response) => {
     if (!response.ok) throw new Error("Product config request failed");
     return response.json();
-  }).then(applyConfig).catch((error) => console.error("C4C product config:", error));
+  }));
+  productConfigRequest.then((config) => { if (config) applyConfig(config); }).catch((error) => console.error("C4C product config:", error));
+
+  const liveUpdates = new EventSource("/api/storefront/events");
+  liveUpdates.onmessage = (event) => {
+    try { applyConfig(JSON.parse(event.data)); }
+    catch (error) { console.error("C4C live storefront update:", error); }
+  };
 
   let scheduled = false;
-  new MutationObserver(() => {
+  const hydrationObserver = new MutationObserver(() => {
     if (!window.C4CProductConfig || scheduled) return;
     scheduled = true;
-    requestAnimationFrame(() => { scheduled = false; applyConfig(window.C4CProductConfig); });
-  }).observe(document.documentElement, { childList: true, subtree: true });
+    requestAnimationFrame(() => {
+      scheduled = false;
+      const grids = [...document.querySelectorAll(".performance-pack__grid-apparel-template-1,.performance-pack__grid-apparel-template-2,.performance-pack__grid-apparel-template-3")];
+      if (grids.length < 3 || !grids.some((grid) => grid.querySelector("[data-model-handle]"))) return;
+      hydrationObserver.disconnect();
+      applyConfig(window.C4CProductConfig);
+    });
+  });
+  hydrationObserver.observe(document.documentElement, { childList: true, subtree: true });
+  window.setTimeout(() => hydrationObserver.disconnect(), 12000);
 })();
