@@ -31,8 +31,8 @@ const adminPagePath = resolve(publicRoot, "admin/products.html");
 const MAX_PRODUCT_IMAGE_BYTES = 8 * 1024 * 1024;
 const isProduction = process.env.NODE_ENV === "production";
 const supabaseUrl = process.env.SUPABASE_URL || "";
-const supabaseAnonKey = process.env.SUPABASE_ANON_KEY || "";
-const supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+const supabasePublishableKey = process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY || "";
+const supabaseSecretKey = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || "";
 const productImageBucket = process.env.SUPABASE_STORAGE_BUCKET || "c4c-products";
 const authCallbackUrl = process.env.AUTH_CALLBACK_URL || (!isProduction ? `http://localhost:${port}/auth/callback` : "");
 const bootstrapAdmins = new Set((process.env.SUPABASE_ADMIN_EMAILS || "").split(",").map((email) => email.trim().toLowerCase()).filter(Boolean));
@@ -86,7 +86,7 @@ function serializeCookie(name, value, options = {}) {
 }
 
 function supabaseConfigured() {
-  return Boolean(supabaseUrl && supabaseAnonKey && supabaseServiceRoleKey && authCallbackUrl);
+  return Boolean(supabaseUrl && supabasePublishableKey && supabaseSecretKey && authCallbackUrl);
 }
 
 function authConfigured() {
@@ -94,8 +94,8 @@ function authConfigured() {
 }
 
 function createRequestSupabase(request, response) {
-  if (!supabaseUrl || !supabaseAnonKey) throw new Error("ตั้งค่า SUPABASE_URL และ SUPABASE_ANON_KEY ก่อน");
-  return createServerClient(supabaseUrl, supabaseAnonKey, {
+  if (!supabaseUrl || !supabasePublishableKey) throw new Error("ตั้งค่า SUPABASE_URL และ SUPABASE_PUBLISHABLE_KEY ก่อน");
+  return createServerClient(supabaseUrl, supabasePublishableKey, {
     auth: { flowType: "pkce", autoRefreshToken: false, detectSessionInUrl: false, persistSession: true },
     cookieOptions: { path: "/", httpOnly: true, sameSite: "lax", secure: isProduction },
     cookies: {
@@ -109,8 +109,8 @@ function createRequestSupabase(request, response) {
 }
 
 function getServiceClient() {
-  if (!supabaseUrl || !supabaseServiceRoleKey) throw new Error("ตั้งค่า SUPABASE_URL และ SUPABASE_SERVICE_ROLE_KEY ก่อน");
-  serviceClient ||= createClient(supabaseUrl, supabaseServiceRoleKey, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
+  if (!supabaseUrl || !supabaseSecretKey) throw new Error("ตั้งค่า SUPABASE_URL และ SUPABASE_SECRET_KEY ก่อน");
+  serviceClient ||= createClient(supabaseUrl, supabaseSecretKey, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
   return serviceClient;
 }
 
