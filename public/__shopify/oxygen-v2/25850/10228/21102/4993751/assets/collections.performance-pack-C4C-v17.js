@@ -2153,8 +2153,17 @@ function St({ lenisRef: e, containerRef: t, contentRef: n }) {
           autoRaf: !1,
         })),
         e.current.stop(),
+        // A failed or interrupted intro timeline can leave Lenis stopped.
+        // Wake it on real wheel input so the horizontal collection stays usable.
+        (a = () => {
+          if (!document.querySelector(`.c4c-qv-backdrop, .c4c-cart-backdrop`))
+            e.current?.start();
+        }),
+        t.current.addEventListener(`wheel`, a, { capture: !0, passive: !0 }),
         () => {
-          ((document.body.style.overflow = `initial`), e.current?.destroy());
+          (t.current?.removeEventListener(`wheel`, a, { capture: !0 }),
+            (document.body.style.overflow = `initial`),
+            e.current?.destroy());
         }
       );
   }, []);
