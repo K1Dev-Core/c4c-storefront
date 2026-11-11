@@ -7442,7 +7442,7 @@ var Yc = `/__shopify/oxygen-v2/25850/10228/21102/4993751/assets/favicon-DKMmwVMo
   Xc = `/c4c/c4c-error-computer.gif`;
 function Zc({ statusText: e, statusCode: t, heading: n, subheading: r }) {
   return (0, W.jsxs)(`div`, {
-    className: `grid place-items-center bg-[radial-gradient(75.74%_75.74%_at_center,#ECCEFF_0,#DA9DFF_100%)] max-w-[100vw] overflow-hidden`,
+    className: `grid min-h-screen w-full place-items-center bg-[radial-gradient(75.74%_75.74%_at_center,#ECCEFF_0,#DA9DFF_100%)] max-w-[100vw] overflow-hidden`,
     children: [
       (0, W.jsx)(Ct, {
         tickerStyle: `py-4 text-dsp font-grtsk-bold-tera text-[#ecceff] whitespace-nowrap uppercase pointer-events-none`,
