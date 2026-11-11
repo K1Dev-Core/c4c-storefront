@@ -1,0 +1,122 @@
+.keycode-outline {
+  stroke-dasharray: 1000;
+  stroke-dashoffset: 1000px;
+  animation: 1s linear forwards paused line-drawing;
+}
+.keyboard__block-decoration {
+  aspect-ratio: 1;
+  background-color: #000;
+  width: 5px;
+  transform: rotate(45deg);
+}
+.keyboard__block-dashed-border:after {
+  content: "";
+  border-bottom: 1px dashed #000;
+  width: 100vw;
+  height: 1px;
+  position: absolute;
+  bottom: 0;
+  left: -1.5rem;
+}
+@media (width>=640px) {
+  .keyboard__block-dashed-border:after {
+    border: none;
+    width: auto;
+    height: auto;
+    bottom: auto;
+    left: auto;
+  }
+}
+@media (width>=640px) {
+  .keyboard__block-decoration--faq:before {
+    aspect-ratio: 1;
+    z-index: 10;
+    background-color: #000;
+    width: 5px;
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    transform: translate(-50%, 50%);
+  }
+  .keyboard__block-decoration--faq:after {
+    aspect-ratio: 1;
+    z-index: 10;
+    background-color: #000;
+    width: 5px;
+    position: absolute;
+    bottom: 0;
+    right: 0;
+    transform: translate(50%, 50%);
+  }
+}
+.keyboard__background-grid {
+  background-color: #fff;
+  background-image:
+    linear-gradient(#0000 3px, #fff 3px),
+    linear-gradient(90deg, #cdcdcd 1px, #0000 1px),
+    linear-gradient(90deg, #0000 3px, #fff 3px),
+    linear-gradient(#cdcdcd 1px, #0000 1px);
+  background-position-y: 10%;
+  background-size:
+    1.25vw 1.25vw,
+    25vw 25vw;
+  position: relative;
+}
+@media (width>=900px) {
+  .keyboard__background-grid {
+    background-image:
+      linear-gradient(#0000 5px, #fff 5px),
+      linear-gradient(90deg, #cdcdcd 1px, #0000 1px),
+      linear-gradient(90deg, #0000 5px, #fff 5px),
+      linear-gradient(#cdcdcd 1px, #0000 1px);
+    background-size:
+      0.83vw 0.83vw,
+      16.67vw 16.67vw;
+  }
+}
+@media (width>=1200px) {
+  .keyboard__background-grid {
+    background-size:
+      0.625vw 0.625vw,
+      12.5vw 12.5vw;
+  }
+}
+@media (width>=1600px) {
+  .keyboard__background-grid {
+    background-size:
+      10px 10px,
+      200px 200px;
+  }
+}
+.keyboard__background-grid:after {
+  background-color: #fff;
+  width: 1.5px;
+  height: 100%;
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+.keyboard__value-prop-gradient {
+  background: linear-gradient(#fff 0%, #fff0 30% 70%, #fff 100%);
+}
+.keyboard__superhero-wrapper {
+  perspective: 100px;
+}
+.keyboard__superhero-title-animation {
+  animation: 1.8s cubic-bezier(0.4, 0, 0.2, 1) forwards fade-out;
+}
+@keyframes line-drawing {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes fade-out {
+  0% {
+    opacity: 1;
+    visibility: visible;
+  }
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}

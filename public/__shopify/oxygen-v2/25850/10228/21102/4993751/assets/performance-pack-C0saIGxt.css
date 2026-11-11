@@ -1,0 +1,607 @@
+.performance-pack__hero-image-wrapper {
+  position: absolute;
+  inset: 0;
+}
+.performance-pack__hero-image-wrapper img {
+  object-fit: cover;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+}
+.performance-pack__hero-padding {
+  background-image:
+    linear-gradient(
+      #0000 12.5%,
+      #eeece21a 12.5% calc(12.5% + 1px),
+      #0000 calc(12.5% + 1px) 22.5%,
+      #eeece21a 22.5% calc(22.5% + 1px),
+      #0000 calc(22.5% + 1px) 32.5%,
+      #eeece21a 32.5% calc(32.5% + 1px),
+      #0000 calc(32.5% + 1px) 62.5%,
+      #eeece21a 62.5% calc(62.5% + 1px),
+      #0000 calc(62.5% + 1px) 87.5%,
+      #eeece21a 87.5% calc(87.5% + 1px),
+      #0000 calc(87.5% + 1px)
+    ),
+    linear-gradient(
+      90deg,
+      #0000 5%,
+      #eeece21a 5% calc(5% + 1px),
+      #0000 calc(5% + 1px) 40%,
+      #eeece21a 40% calc(40% + 1px),
+      #0000 calc(40% + 1px) 70%,
+      #eeece21a 70% calc(70% + 1px),
+      #0000 calc(70% + 1px) 90%,
+      #eeece21a 90% calc(90% + 1px),
+      #0000 calc(90% + 1px)
+    );
+  grid-template-rows: 1.25fr 1fr 1fr 3fr 2.5fr 1.25fr;
+  grid-template-columns: 0.5fr 3.5fr 3fr 2fr 1fr;
+}
+@media (width>=900px) {
+  .performance-pack__hero-padding {
+    background-image:
+      linear-gradient(
+        #0000 12.5%,
+        #eeece21a 12.5% calc(12.5% + 1px),
+        #0000 calc(12.5% + 1px) 32.5%,
+        #eeece21a 32.5% calc(32.5% + 1px),
+        #0000 calc(32.5% + 1px) 52.5%,
+        #eeece21a 52.5% calc(52.5% + 1px),
+        #0000 calc(52.5% + 1px) 67.5%,
+        #eeece21a 67.5% calc(67.5% + 1px),
+        #0000 calc(67.5% + 1px) 87.5%,
+        #eeece21a 87.5% calc(87.5% + 1px),
+        #0000 calc(87.5% + 1px)
+      ),
+      linear-gradient(
+        90deg,
+        #0000 10%,
+        #eeece21a 10% calc(10% + 1px),
+        #0000 calc(10% + 1px) 30%,
+        #eeece21a 30% calc(30% + 1px),
+        #0000 calc(25% + 1px) 60%,
+        #eeece21a 60% calc(60% + 1px),
+        #0000 calc(60% + 1px) 80%,
+        #eeece21a 80% calc(80% + 1px),
+        #0000 calc(80% + 1px)
+      );
+    grid-template-rows: 1.25fr 2fr 2fr 1.5fr 2fr 1.25fr;
+    grid-template-columns: 1fr 2fr 2fr 1fr 4fr;
+  }
+}
+@media (width>=1200px) {
+  .performance-pack__hero-padding {
+    background-image:
+      linear-gradient(
+        #0000 12.5%,
+        #eeece21a 12.5% calc(12.5% + 1px),
+        #0000 calc(12.5% + 1px) 32.5%,
+        #eeece21a 32.5% calc(32.5% + 1px),
+        #0000 calc(32.5% + 1px) 52.5%,
+        #eeece21a 52.5% calc(52.5% + 1px),
+        #0000 calc(52.5% + 1px) 67.5%,
+        #eeece21a 67.5% calc(67.5% + 1px),
+        #0000 calc(67.5% + 1px) 87.5%,
+        #eeece21a 87.5% calc(87.5% + 1px),
+        #0000 calc(87.5% + 1px)
+      ),
+      linear-gradient(
+        90deg,
+        #0000 10%,
+        #eeece21a 10% calc(10% + 1px),
+        #0000 calc(10% + 1px) 30%,
+        #eeece21a 30% calc(30% + 1px),
+        #0000 calc(25% + 1px) 60%,
+        #eeece21a 60% calc(60% + 1px),
+        #0000 calc(60% + 1px) 80%,
+        #eeece21a 80% calc(80% + 1px),
+        #0000 calc(80% + 1px)
+      );
+    grid-template-rows: 1.25fr 2fr 2fr 1.5fr 2fr 1.25fr;
+    grid-template-columns: 1fr 2fr 2fr 1fr 4fr;
+  }
+}
+@media (width>=2560px) {
+  .performance-pack__hero-padding {
+    background-image:
+      linear-gradient(
+        #0000 12.5%,
+        #eeece21a 12.5% calc(12.5% + 1px),
+        #0000 calc(12.5% + 1px) 32.5%,
+        #eeece21a 32.5% calc(32.5% + 1px),
+        #0000 calc(32.5% + 1px) 52.5%,
+        #eeece21a 52.5% calc(52.5% + 1px),
+        #0000 calc(52.5% + 1px) 67.5%,
+        #eeece21a 67.5% calc(67.5% + 1px),
+        #0000 calc(67.5% + 1px) 87.5%,
+        #eeece21a 87.5% calc(87.5% + 1px),
+        #0000 calc(87.5% + 1px)
+      ),
+      linear-gradient(
+        90deg,
+        #0000 10%,
+        #eeece21a 10% calc(10% + 1px),
+        #0000 calc(10% + 1px) 30%,
+        #eeece21a 30% calc(30% + 1px),
+        #0000 calc(25% + 1px) 60%,
+        #eeece21a 60% calc(60% + 1px),
+        #0000 calc(60% + 1px) 80%,
+        #eeece21a 80% calc(80% + 1px),
+        #0000 calc(80% + 1px)
+      );
+    grid-template-rows: 1.25fr 2fr 2fr 1.5fr 2fr 1.25fr;
+    grid-template-columns: 1fr 2fr 2fr 1fr 4fr;
+  }
+}
+.performance-pack__shoppable-image-product-tag {
+  -webkit-backdrop-filter: blur(21px);
+  backdrop-filter: blur(21px);
+  transform-origin: 0 0;
+  background: radial-gradient(100% 100% at 0 0, #0006 0%, #0000 100%);
+  border-radius: 4px;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 8px;
+  transition-property: opacity, scale;
+  transition-duration: 0.1s, 0.3s;
+  transition-timing-function: ease-in-out, ease-in-out;
+  display: flex;
+  box-shadow: inset -5px -5px 250px #ffffff05;
+}
+.performance-pack__grid-apparel-template-1 {
+  background-image:
+    linear-gradient(
+      #0000 12.5%,
+      #eeece21a 12.5% calc(12.5% + 1px),
+      #0000 calc(12.5% + 1px) 22.5%,
+      #eeece21a 22.5% calc(22.5% + 1px),
+      #0000 calc(22.5% + 1px) 32.5%,
+      #eeece21a 32.5% calc(32.5% + 1px),
+      #0000 calc(32.5% + 1px) 62.5%,
+      #eeece21a 62.5% calc(62.5% + 1px),
+      #0000 calc(62.5% + 1px) 87.5%,
+      #eeece21a 87.5% calc(87.5% + 1px),
+      #0000 calc(87.5% + 1px)
+    ),
+    linear-gradient(
+      90deg,
+      #0000 10%,
+      #eeece21a 10% calc(10% + 1px),
+      #0000 calc(10% + 1px) 25%,
+      #eeece21a 25% calc(25% + 1px),
+      #0000 calc(25% + 1px) 50%,
+      #eeece21a 50% calc(50% + 1px),
+      #0000 calc(50% + 1px) 91.667%,
+      #eeece21a 91.667% calc(91.667% + 1px),
+      #0000 calc(91.667% + 1px) 99.9%,
+      #eeece21a 99.9% calc(99.9% + 1px),
+      #0000 calc(99.9% + 1px)
+    );
+  grid-template-rows: 1.25fr 1fr 1fr 3fr 2.5fr 1.25fr;
+  grid-template-columns: 7vmax 23vmax 30vmax 50vmax 10vmax;
+}
+@media (width>=640px) {
+  .performance-pack__grid-apparel-template-1 {
+    grid-template-columns: 7vmax 23vmax 30vmax 50vmax 10vmax;
+  }
+}
+@media (width>=900px) {
+  .performance-pack__grid-apparel-template-1 {
+    background-image:
+      linear-gradient(
+        #0000 12.5%,
+        #eeece21a 12.5% calc(12.5% + 1px),
+        #0000 calc(12.5% + 1px) 32.5%,
+        #eeece21a 32.5% calc(32.5% + 1px),
+        #0000 calc(32.5% + 1px) 52.5%,
+        #eeece21a 52.5% calc(52.5% + 1px),
+        #0000 calc(52.5% + 1px) 67.5%,
+        #eeece21a 67.5% calc(67.5% + 1px),
+        #0000 calc(67.5% + 1px) 87.5%,
+        #eeece21a 87.5% calc(87.5% + 1px),
+        #0000 calc(87.5% + 1px)
+      ),
+      linear-gradient(
+        90deg,
+        #0000 6.802%,
+        #eeece21a 6.802% calc(6.802% + 1px),
+        #0000 calc(6.802% + 1px) 20.408%,
+        #eeece21a 20.408% calc(20.408% + 1px),
+        #0000 calc(20.408% + 1px) 37.415%,
+        #eeece21a 37.415% calc(37.415% + 1px),
+        #0000 calc(37.415% + 1px) 59.184%,
+        #eeece21a 59.184% calc(59.184% + 1px),
+        #0000 calc(59.184% + 1px) 93.197%,
+        #eeece21a 93.197% calc(93.197% + 1px),
+        #0000 calc(93.197% + 1px) 99.9%,
+        #eeece21a 99.9% calc(99.9% + 1px),
+        #0000 calc(99.9% + 1px)
+      );
+    grid-template-rows: 1.25fr 2fr 2fr 1.5fr 2fr 1.25fr;
+    grid-template-columns: 10vmax 20vmax 25vmax 32vmax 50vmax 10vmax;
+  }
+}
+@media (width>=1200px) {
+  .performance-pack__grid-apparel-template-1 {
+    background-image:
+      linear-gradient(
+        #0000 12.5%,
+        #eeece21a 12.5% calc(12.5% + 1px),
+        #0000 calc(12.5% + 1px) 32.5%,
+        #eeece21a 32.5% calc(32.5% + 1px),
+        #0000 calc(32.5% + 1px) 52.5%,
+        #eeece21a 52.5% calc(52.5% + 1px),
+        #0000 calc(52.5% + 1px) 67.5%,
+        #eeece21a 67.5% calc(67.5% + 1px),
+        #0000 calc(67.5% + 1px) 87.5%,
+        #eeece21a 87.5% calc(87.5% + 1px),
+        #0000 calc(87.5% + 1px)
+      ),
+      linear-gradient(
+        90deg,
+        #0000 9.52%,
+        #eeece21a 9.52% calc(9.52% + 1px),
+        #0000 calc(9.52% + 1px) 23.81%,
+        #eeece21a 23.81% calc(23.81% + 1px),
+        #0000 calc(23.81% + 1px) 38.096%,
+        #eeece21a 38.096% calc(38.096% + 1px),
+        #0000 calc(38.096% + 1px) 57.143%,
+        #eeece21a 57.143% calc(57.143% + 1px),
+        #0000 calc(57.143% + 1px) 90.476%,
+        #eeece21a 90.476% calc(90.476% + 1px),
+        #0000 calc(90.476% + 1px) 99.9%,
+        #eeece21a 99.9% calc(99.9% + 1px),
+        #0000 calc(99.9% + 1px)
+      );
+    grid-template-rows: 1.25fr 2fr 2fr 1.5fr 2fr 1.25fr;
+    grid-template-columns: 10vmax 15vmax 15vmax 20vmax 35vmax 10vmax;
+  }
+}
+@media (width>=2560px) {
+  .performance-pack__grid-apparel-template-1 {
+    background-image:
+      linear-gradient(
+        #0000 12.5%,
+        #eeece21a 12.5% calc(12.5% + 1px),
+        #0000 calc(12.5% + 1px) 32.5%,
+        #eeece21a 32.5% calc(32.5% + 1px),
+        #0000 calc(32.5% + 1px) 52.5%,
+        #eeece21a 52.5% calc(52.5% + 1px),
+        #0000 calc(52.5% + 1px) 67.5%,
+        #eeece21a 67.5% calc(67.5% + 1px),
+        #0000 calc(67.5% + 1px) 87.5%,
+        #eeece21a 87.5% calc(87.5% + 1px),
+        #0000 calc(87.5% + 1px)
+      ),
+      linear-gradient(
+        90deg,
+        #0000 11.111%,
+        #eeece21a 11.111% calc(11.111% + 1px),
+        #0000 calc(11.111% + 1px) 25.556%,
+        #eeece21a 25.556% calc(25.556% + 1px),
+        #0000 calc(25.556% + 1px) 38.889%,
+        #eeece21a 38.889% calc(38.889% + 1px),
+        #0000 calc(38.889% + 1px) 55.556%,
+        #eeece21a 55.556% calc(55.556% + 1px),
+        #0000 calc(55.556% + 1px) 88.889%,
+        #eeece21a 88.889% calc(88.889% + 1px),
+        #0000 calc(88.889% + 1px) 99.9%,
+        #eeece21a 99.9% calc(99.9% + 1px),
+        #0000 calc(99.9% + 1px)
+      );
+    grid-template-rows: 1.25fr 2fr 2fr 1.5fr 2fr 1.25fr;
+    grid-template-columns: 10vmax 13vmax 12vmax 15vmax 30vmax 10vmax;
+  }
+}
+.performance-pack__grid-apparel-template-2 {
+  background-image:
+    linear-gradient(
+      #0000 12.5%,
+      #eeece21a 12.5% calc(12.5% + 1px),
+      #0000 calc(12.5% + 1px) 22.5%,
+      #eeece21a 22.5% calc(22.5% + 1px),
+      #0000 calc(22.5% + 1px) 32.5%,
+      #eeece21a 32.5% calc(32.5% + 1px),
+      #0000 calc(32.5% + 1px) 62.5%,
+      #eeece21a 62.5% calc(62.5% + 1px),
+      #0000 calc(62.5% + 1px) 87.5%,
+      #eeece21a 87.5% calc(87.5% + 1px),
+      #0000 calc(87.5% + 1px)
+    ),
+    linear-gradient(
+      90deg,
+      #0000 8%,
+      #eeece21a 8% calc(8% + 1px),
+      #0000 calc(8% + 1px) 28%,
+      #eeece21a 28% calc(28% + 1px),
+      #0000 calc(28% + 1px) 48%,
+      #eeece21a 48% calc(48% + 1px),
+      #0000 calc(48% + 1px) 84%,
+      #eeece21a 84% calc(84% + 1px),
+      #0000 calc(84% + 1px)
+    );
+  grid-template-rows: 1.25fr 1fr 1fr 3fr 2.5fr 1.25fr;
+  grid-template-columns: 10vmax 25vmax 25vmax 45vmax 20vmax;
+}
+@media (width>=640px) {
+  .performance-pack__grid-apparel-template-2 {
+    grid-template-columns: 10vmax 25vmax 25vmax 45vmax 20vmax;
+  }
+}
+@media (width>=900px) {
+  .performance-pack__grid-apparel-template-2 {
+    background-image:
+      linear-gradient(
+        #0000 12.5%,
+        #eeece21a 12.5% calc(12.5% + 1px),
+        #0000 calc(12.5% + 1px) 32.5%,
+        #eeece21a 32.5% calc(32.5% + 1px),
+        #0000 calc(32.5% + 1px) 52.5%,
+        #eeece21a 52.5% calc(52.5% + 1px),
+        #0000 calc(52.5% + 1px) 67.5%,
+        #eeece21a 67.5% calc(67.5% + 1px),
+        #0000 calc(67.5% + 1px) 87.5%,
+        #eeece21a 87.5% calc(87.5% + 1px),
+        #0000 calc(87.5% + 1px)
+      ),
+      linear-gradient(
+        90deg,
+        #0000 7.246%,
+        #eeece21a 7.246% calc(7.246% + 1px),
+        #0000 calc(7.246% + 1px) 25.362%,
+        #eeece21a 25.362% calc(25.362% + 1px),
+        #0000 calc(25.362% + 1px) 43.478%,
+        #eeece21a 43.478% calc(43.478% + 1px),
+        #0000 calc(43.478% + 1px) 60.145%,
+        #eeece21a 60.145% calc(60.145% + 1px),
+        #0000 calc(60.145% + 1px) 92.754%,
+        #eeece21a 92.754% calc(92.754% + 1px),
+        #0000 calc(92.754% + 1px) 99.9%,
+        #eeece21a 99.9% calc(99.9% + 1px),
+        #0000 calc(99.9% + 1px)
+      );
+    grid-template-rows: 1.25fr 2fr 2fr 1.5fr 2fr 1.25fr;
+    grid-template-columns: 10vmax 25vmax 25vmax 23vmax 45vmax 10vmax;
+  }
+}
+@media (width>=1200px) {
+  .performance-pack__grid-apparel-template-2 {
+    background-image:
+      linear-gradient(
+        #0000 12.5%,
+        #eeece21a 12.5% calc(12.5% + 1px),
+        #0000 calc(12.5% + 1px) 32.5%,
+        #eeece21a 32.5% calc(32.5% + 1px),
+        #0000 calc(32.5% + 1px) 52.5%,
+        #eeece21a 52.5% calc(52.5% + 1px),
+        #0000 calc(52.5% + 1px) 67.5%,
+        #eeece21a 67.5% calc(67.5% + 1px),
+        #0000 calc(67.5% + 1px) 87.5%,
+        #eeece21a 87.5% calc(87.5% + 1px),
+        #0000 calc(87.5% + 1px)
+      ),
+      linear-gradient(
+        90deg,
+        #0000 7.619%,
+        #eeece21a 7.619% calc(7.619% + 1px),
+        #0000 calc(7.619% + 1px) 26.667%,
+        #eeece21a 26.667% calc(26.667% + 1px),
+        #0000 calc(26.667% + 1px) 41.904%,
+        #eeece21a 41.904% calc(41.904% + 1px),
+        #0000 calc(41.904% + 1px) 57.143%,
+        #eeece21a 57.143% calc(57.143% + 1px),
+        #0000 calc(57.143% + 1px) 90.476%,
+        #eeece21a 90.476% calc(90.476% + 1px),
+        #0000 calc(90.476% + 1px) 99.9%,
+        #eeece21a 99.9% calc(99.9% + 1px),
+        #0000 calc(99.9% + 1px)
+      );
+    grid-template-rows: 1.25fr 2fr 2fr 1fr 2.5fr 1.25fr;
+    grid-template-columns: 8vmax 20vmax 16vmax 16vmax 35vmax 10vmax;
+  }
+}
+@media (width>=2560px) {
+  .performance-pack__grid-apparel-template-2 {
+    background-image:
+      linear-gradient(
+        #0000 12.5%,
+        #eeece21a 12.5% calc(12.5% + 1px),
+        #0000 calc(12.5% + 1px) 32.5%,
+        #eeece21a 32.5% calc(32.5% + 1px),
+        #0000 calc(32.5% + 1px) 52.5%,
+        #eeece21a 52.5% calc(52.5% + 1px),
+        #0000 calc(52.5% + 1px) 67.5%,
+        #eeece21a 67.5% calc(67.5% + 1px),
+        #0000 calc(67.5% + 1px) 87.5%,
+        #eeece21a 87.5% calc(87.5% + 1px),
+        #0000 calc(87.5% + 1px)
+      ),
+      linear-gradient(
+        90deg,
+        #0000 10%,
+        #eeece21a 10% calc(10% + 1px),
+        #0000 calc(10% + 1px) 25%,
+        #eeece21a 25% calc(25% + 1px),
+        #0000 calc(25% + 1px) 40%,
+        #eeece21a 40% calc(40% + 1px),
+        #0000 calc(40% + 1px) 60%,
+        #eeece21a 60% calc(60% + 1px),
+        #0000 calc(60% + 1px) 90%,
+        #eeece21a 90% calc(90% + 1px),
+        #0000 calc(90% + 1px) 99.9%,
+        #eeece21a 99.9% calc(99.9% + 1px),
+        #0000 calc(99.9% + 1px)
+      );
+    grid-template-rows: 1.25fr 2fr 2fr 1.5fr 2fr 1.25fr;
+    grid-template-columns: 10vmax 15vmax 15vmax 20vmax 30vmax 10vmax;
+  }
+}
+.performance-pack__grid-apparel-template-3 {
+  background-image:
+    linear-gradient(
+      #0000 12.5%,
+      #eeece21a 12.5% calc(12.5% + 1px),
+      #0000 calc(12.5% + 1px) 22.5%,
+      #eeece21a 22.5% calc(22.5% + 1px),
+      #0000 calc(22.5% + 1px) 32.5%,
+      #eeece21a 32.5% calc(32.5% + 1px),
+      #0000 calc(32.5% + 1px) 62.5%,
+      #eeece21a 62.5% calc(62.5% + 1px),
+      #0000 calc(62.5% + 1px) 87.5%,
+      #eeece21a 87.5% calc(87.5% + 1px),
+      #0000 calc(87.5% + 1px)
+    ),
+    linear-gradient(
+      90deg,
+      #0000 7.738%,
+      #eeece21a 7.738% calc(7.738% + 1px),
+      #0000 calc(7.738% + 1px) 25.595%,
+      #eeece21a 25.595% calc(25.595% + 1px),
+      #0000 calc(25.595% + 1px) 34.783%,
+      #eeece21a 34.783% calc(34.783% + 1px),
+      #0000 calc(34.783% + 1px) 58.333%,
+      #eeece21a 58.333% calc(58.333% + 1px),
+      #0000 calc(58.333% + 1px) 99.9%,
+      #eeece21a 99.9% calc(99.9% + 1px),
+      #0000 calc(99.9% + 1px)
+    );
+  grid-template-rows: 1.25fr 1fr 1fr 3fr 2.5fr 1.25fr;
+  grid-template-columns: 13vmax 30vmax 55vmax 70vmax;
+}
+@media (width>=640px) {
+  .performance-pack__grid-apparel-template-3 {
+    grid-template-columns: 13vmax 30vmax 55vmax 70vmax;
+  }
+}
+@media (width>=900px) {
+  .performance-pack__grid-apparel-template-3 {
+    background-image:
+      linear-gradient(
+        #0000 12.5%,
+        #eeece21a 12.5% calc(12.5% + 1px),
+        #0000 calc(12.5% + 1px) 32.5%,
+        #eeece21a 32.5% calc(32.5% + 1px),
+        #0000 calc(32.5% + 1px) 52.5%,
+        #eeece21a 52.5% calc(52.5% + 1px),
+        #0000 calc(52.5% + 1px) 67.5%,
+        #eeece21a 67.5% calc(67.5% + 1px),
+        #0000 calc(67.5% + 1px) 87.5%,
+        #eeece21a 87.5% calc(87.5% + 1px),
+        #0000 calc(87.5% + 1px)
+      ),
+      linear-gradient(
+        90deg,
+        #0000 6.173%,
+        #eeece21a 6.173% calc(6.173% + 1px),
+        #0000 calc(6.173% + 1px) 21.605%,
+        #eeece21a 21.605% calc(21.605% + 1px),
+        #0000 calc(21.605% + 1px) 37.037%,
+        #eeece21a 37.037% calc(37.037% + 1px),
+        #0000 calc(37.037% + 1px) 67.901%,
+        #eeece21a 67.901% calc(67.901% + 1px),
+        #0000 calc(67.901% + 1px) 99.9%,
+        #eeece21a 99.9% calc(99.9% + 1px),
+        #0000 calc(99.9% + 1px)
+      );
+    grid-template-rows: 1.25fr 2fr 2fr 1.5fr 2fr 1.25fr;
+    grid-template-columns: 10vmax 25vmax 25vmax 50vmax 52vmax;
+  }
+}
+@media (width>=1200px) {
+  .performance-pack__grid-apparel-template-3 {
+    background-image:
+      linear-gradient(
+        #0000 12.5%,
+        #eeece21a 12.5% calc(12.5% + 1px),
+        #0000 calc(12.5% + 1px) 32.5%,
+        #eeece21a 32.5% calc(32.5% + 1px),
+        #0000 calc(32.5% + 1px) 52.5%,
+        #eeece21a 52.5% calc(52.5% + 1px),
+        #0000 calc(52.5% + 1px) 67.5%,
+        #eeece21a 67.5% calc(67.5% + 1px),
+        #0000 calc(67.5% + 1px) 87.5%,
+        #eeece21a 87.5% calc(87.5% + 1px),
+        #0000 calc(87.5% + 1px)
+      ),
+      linear-gradient(
+        90deg,
+        #0000 6.4%,
+        #eeece21a 6.4% calc(6.4% + 1px),
+        #0000 calc(6.4% + 1px) 24%,
+        #eeece21a 24% calc(24% + 1px),
+        #0000 calc(24% + 1px) 40%,
+        #eeece21a 40% calc(40% + 1px),
+        #0000 calc(40% + 1px) 68%,
+        #eeece21a 68% calc(68% + 1px),
+        #0000 calc(68% + 1px) 99.9%,
+        #eeece21a 99.9% calc(99.9% + 1px),
+        #0000 calc(99.9% + 1px)
+      );
+    grid-template-rows: 1.25fr 2fr 2fr 1.5fr 2fr 1.25fr;
+    grid-template-columns: 8vmax 22vmax 20vmax 35vmax 40vmax;
+  }
+}
+@media (width>=2560px) {
+  .performance-pack__grid-apparel-template-3 {
+    background-image:
+      linear-gradient(
+        #0000 12.5%,
+        #eeece21a 12.5% calc(12.5% + 1px),
+        #0000 calc(12.5% + 1px) 32.5%,
+        #eeece21a 32.5% calc(32.5% + 1px),
+        #0000 calc(32.5% + 1px) 52.5%,
+        #eeece21a 52.5% calc(52.5% + 1px),
+        #0000 calc(52.5% + 1px) 67.5%,
+        #eeece21a 67.5% calc(67.5% + 1px),
+        #0000 calc(67.5% + 1px) 87.5%,
+        #eeece21a 87.5% calc(87.5% + 1px),
+        #0000 calc(87.5% + 1px)
+      ),
+      linear-gradient(
+        90deg,
+        #0000 7.407%,
+        #eeece21a 7.407% calc(7.407% + 1px),
+        #0000 calc(7.407% + 1px) 21.296%,
+        #eeece21a 21.296% calc(21.296% + 1px),
+        #0000 calc(21.296% + 1px) 35.185%,
+        #eeece21a 35.185% calc(35.185% + 1px),
+        #0000 calc(35.185% + 1px) 62.963%,
+        #eeece21a 62.963% calc(62.963% + 1px),
+        #0000 calc(62.963% + 1px) 99.9%,
+        #eeece21a 99.9% calc(99.9% + 1px),
+        #0000 calc(99.9% + 1px)
+      );
+    grid-template-rows: 1.25fr 2fr 2fr 1.5fr 2fr 1.25fr;
+    grid-template-columns: 8vmax 15vmax 15vmax 30vmax 40vmax;
+  }
+}
+.performance-pack__collection-grid-item:nth-child(10n + 1),
+.performance-pack__collection-grid-item:nth-child(10n + 2),
+.performance-pack__collection-grid-item:nth-child(10n + 3),
+.performance-pack__collection-grid-item:nth-child(10n + 4),
+.performance-pack__collection-grid-item:nth-child(10n + 5),
+.performance-pack__collection-grid-item:nth-child(10n + 6),
+.performance-pack__collection-grid-item:nth-child(10n + 7),
+.performance-pack__collection-grid-item:nth-child(10n + 8),
+.performance-pack__collection-grid-item:nth-child(10n + 9),
+.performance-pack__collection-grid-item:nth-child(10n + 10) {
+  grid-column: span 2;
+}
+@media (width>=640px) {
+  .performance-pack__collection-grid-item:nth-child(10n + 2) {
+    grid-column: span 4;
+  }
+  .performance-pack__collection-grid-item:nth-child(10n + 6),
+  .performance-pack__collection-grid-item:nth-child(10n + 7) {
+    grid-column: span 3;
+  }
+}
+.performance-pack__toggle-button {
+  color: #fff;
+  background: #42433f;
+  border-radius: 4px;
+  padding: 8px 14px;
+  font-size: 14px;
+}

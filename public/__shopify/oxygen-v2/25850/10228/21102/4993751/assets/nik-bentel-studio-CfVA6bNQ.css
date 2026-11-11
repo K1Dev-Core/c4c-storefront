@@ -1,0 +1,158 @@
+.nik-bentel-superhero,
+.nik-bentel-superhero * {
+  cursor: var(--nik-bentel-cursor);
+}
+.nik-bentel-grid-visual {
+  opacity: 0;
+  animation: nik-bentel-grid-visual-reveal var(--nik-bentel-visual-load-fade-ms)
+    ease-out forwards;
+}
+@media (width>=900px) {
+  .nik-bentel-copy-title {
+    opacity: 0;
+    animation: 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.12s forwards
+      nik-bentel-copy-reveal;
+  }
+  .nik-bentel-copy-body,
+  .nik-bentel-copy-button {
+    opacity: 0;
+    animation: 0.76s cubic-bezier(0.22, 1, 0.36, 1) 0.36s forwards
+      nik-bentel-copy-reveal;
+  }
+}
+@keyframes nik-bentel-grid-visual-reveal {
+  0% {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes nik-hover-media-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  18% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+  86% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+}
+@keyframes nik-hover-fade-only {
+  0% {
+    opacity: 0;
+  }
+  24% {
+    opacity: 1;
+  }
+  74% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@keyframes nik-hover-lifestyle-fade {
+  0% {
+    opacity: 0;
+  }
+  18% {
+    opacity: 1;
+  }
+  86% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@keyframes nik-container-text-row-0 {
+  0%,
+  52% {
+    opacity: 0;
+  }
+  53%,
+  to {
+    opacity: 1;
+  }
+}
+@keyframes nik-container-text-row-1 {
+  0%,
+  41% {
+    opacity: 0;
+  }
+  42%,
+  to {
+    opacity: 1;
+  }
+}
+@keyframes nik-container-text-row-2 {
+  0%,
+  29% {
+    opacity: 0;
+  }
+  30%,
+  to {
+    opacity: 1;
+  }
+}
+@keyframes nik-stacked-reveal-row-0 {
+  0%,
+  18% {
+    opacity: 0;
+  }
+  19%,
+  95% {
+    opacity: 1;
+  }
+  96%,
+  to {
+    opacity: 0;
+  }
+}
+@keyframes nik-stacked-reveal-row-1 {
+  0%,
+  28% {
+    opacity: 0;
+  }
+  29%,
+  85% {
+    opacity: 1;
+  }
+  86%,
+  to {
+    opacity: 0;
+  }
+}
+@keyframes nik-stacked-reveal-row-2 {
+  0%,
+  38% {
+    opacity: 0;
+  }
+  39%,
+  75% {
+    opacity: 1;
+  }
+  76%,
+  to {
+    opacity: 0;
+  }
+}
+@keyframes nik-bentel-copy-reveal {
+  0% {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

@@ -1,0 +1,75 @@
+<svg
+  width="11"
+  height="11"
+  viewBox="0 0 11 11"
+  fill="none"
+  xmlns="http://www.w3.org/2000/svg"
+>
+  <rect
+    x="0.00390625"
+    y="0.753906"
+    width="2.07916"
+    height="2.02861"
+    fill="black"
+  />
+  <rect
+    x="2.08398"
+    y="2.7832"
+    width="2.07916"
+    height="2.02861"
+    fill="black"
+  />
+  <rect
+    x="4.16113"
+    y="4.8125"
+    width="2.07916"
+    height="2.02861"
+    fill="black"
+  />
+  <rect
+    x="6.24121"
+    y="6.83984"
+    width="2.07916"
+    height="2.02861"
+    fill="black"
+  />
+  <rect
+    x="8.32031"
+    y="8.86914"
+    width="2.07916"
+    height="2.02861"
+    fill="black"
+  />
+  <rect
+    x="0.00390625"
+    y="10.8965"
+    width="2.02861"
+    height="2.07916"
+    transform="rotate(-90 0.00390625 10.8965)"
+    fill="black"
+  />
+  <rect
+    x="2.08398"
+    y="8.86914"
+    width="2.02861"
+    height="2.07916"
+    transform="rotate(-90 2.08398 8.86914)"
+    fill="black"
+  />
+  <rect
+    x="6.24121"
+    y="4.8125"
+    width="2.02861"
+    height="2.07916"
+    transform="rotate(-90 6.24121 4.8125)"
+    fill="black"
+  />
+  <rect
+    x="8.32031"
+    y="2.7832"
+    width="2.02861"
+    height="2.07916"
+    transform="rotate(-90 8.32031 2.7832)"
+    fill="black"
+  />
+</svg>

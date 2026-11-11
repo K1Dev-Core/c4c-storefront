@@ -1,0 +1,222 @@
+@font-face {
+  font-family: "Sarabun";
+  src: url("/c4c/fonts/sarabun-400.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Sarabun";
+  src: url("/c4c/fonts/sarabun-500.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Sarabun";
+  src: url("/c4c/fonts/sarabun-600.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Sarabun";
+  src: url("/c4c/fonts/sarabun-700.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
+html,
+body {
+  font-family: "Sarabun", Inter, sans-serif;
+}
+.c4c-brand-mark {
+  font-family: Inter, Arial, sans-serif !important;
+}
+.c4c-announcement {
+  width: 100%;
+}
+.c4c-marquee-viewport {
+  display: flex;
+  width: 100%;
+  overflow: hidden;
+}
+.c4c-marquee-track {
+  display: flex;
+  flex: 0 0 auto;
+  width: max-content;
+  animation: c4c-announcement-scroll 22s linear infinite;
+  will-change: transform;
+}
+.c4c-marquee-track > div {
+  flex: 0 0 auto;
+  font-size: clamp(13px, 1vw, 16px) !important;
+}
+.c4c-announcement:hover .c4c-marquee-track {
+  animation-play-state: paused;
+}
+@keyframes c4c-announcement-scroll {
+  to { transform: translate3d(-50%, 0, 0); }
+}
+@media (max-width: 640px) {
+  .c4c-marquee-track { animation-duration: 16s; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .c4c-marquee-track {
+    animation: none;
+    transform: none;
+  }
+}
+.performance-pack__hero-title {
+  letter-spacing: 0 !important;
+  line-height: 1.28 !important;
+}
+.performance-pack__ticker-content {
+  letter-spacing: 0 !important;
+}
+
+
+:root {
+  --color-aloe: rgb(252, 68, 161);
+  --color-aloe-light: rgb(255, 177, 214);
+}
+[class~="bg-[#fc44a1]"] { background-color: rgb(252, 68, 161) !important; }
+[class~="text-[#fc44a1]"] { color: rgb(252, 68, 161) !important; }
+[class~="shadow-[0_0_30px_2px_rgba(193,251,212,0.8)]"] { box-shadow: 0 0 30px 2px rgba(252, 68, 161, 0.8) !important; }
+[class~="shadow-[0_3px_5px_rgba(193,251,212,0.5)]"] { box-shadow: 0 3px 5px rgba(252, 68, 161, 0.5) !important; }
+[class~="hover:shadow-[0_0_20px_2px_rgba(193,251,212,0.5)]"]:hover { box-shadow: 0 0 20px 2px rgba(252, 68, 161, 0.5) !important; }
+
+/* Keep ticker lettering legible as it passes over light product photography. */
+.performance-pack__ticker-content > span:not([aria-hidden="true"]) {
+  -webkit-text-stroke: 1.5px #111;
+  paint-order: stroke fill;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+}
+
+.c4c-scroll-mouse {
+  width: 18px;
+  height: 28px;
+  flex: none;
+  overflow: visible;
+  transform: translateY(-1px);
+}
+.c4c-scroll-mouse-wheel {
+  transform-box: fill-box;
+  transform-origin: center top;
+  animation: c4c-scroll-wheel 1.15s ease-in-out infinite;
+}
+@keyframes c4c-scroll-wheel {
+  0%, 100% { opacity: 1; transform: translateY(0); }
+  65% { opacity: 0.25; transform: translateY(5px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .c4c-scroll-mouse-wheel { animation: none; }
+}
+
+/* Product photos stay inside their frame, and the viewfinder corners frame the 3D model. */
+.performance-pack__shoppable-picture {
+  background: #090909;
+}
+.performance-pack__shoppable-image {
+  object-fit: contain !important;
+}
+.performance-pack__shoppable-picture ~ .absolute {
+  display: none !important;
+}
+.c4c-model-frame {
+  position: absolute;
+  inset: 0;
+  display: block !important;
+  pointer-events: none;
+  z-index: 2;
+}
+.model-placeholder {
+  cursor: -webkit-grab !important;
+  cursor: grab !important;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.model-placeholder:active {
+  cursor: -webkit-grabbing !important;
+  cursor: grabbing !important;
+}
+.model-placeholder > img {
+  object-fit: contain !important;
+}
+.c4c-scroll-complete .performance-pack__hero-helper-text {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+.c4c-model-frame__corner {
+  position: absolute;
+  width: clamp(18px, 3vw, 28px);
+  height: clamp(24px, 4vw, 40px);
+  border-color: rgba(255, 255, 255, 0.92);
+  border-style: solid;
+  border-width: 0;
+}
+.c4c-model-frame__corner--tl { top: 0; left: 0; border-top-width: 1.5px; border-left-width: 1.5px; }
+.c4c-model-frame__corner--tr { top: 0; right: 0; border-top-width: 1.5px; border-right-width: 1.5px; }
+.c4c-model-frame__corner--bl { bottom: 0; left: 0; border-bottom-width: 1.5px; border-left-width: 1.5px; }
+.c4c-model-frame__corner--br { right: 0; bottom: 0; border-right-width: 1.5px; border-bottom-width: 1.5px; }
+
+/* Keep the product CTA legible while the original button hover animation runs. */
+.performance-pack__product-name-and-price .button-placeholder:hover,
+.performance-pack__product-name-and-price .button-placeholder:focus-visible,
+.performance-pack__grid-apparel-template-1 article button:hover,
+.performance-pack__grid-apparel-template-2 article button:hover,
+.performance-pack__grid-apparel-template-3 article button:hover {
+  background-color: rgb(252, 68, 161) !important;
+  border-color: rgb(252, 68, 161) !important;
+  color: #090909 !important;
+}
+.performance-pack__product-name-and-price .button-placeholder:hover *,
+.performance-pack__product-name-and-price .button-placeholder:focus-visible * {
+  color: #090909 !important;
+}
+
+
+/* Keep the site's display type for Latin text and use Sarabun for Thai glyphs. */
+:root {
+  --font-inter: Inter-Variable, "Sarabun", ui-sans-serif, system-ui, sans-serif;
+  --font-gt-standard-regular: GT-Standard-Regular, "Sarabun", ui-sans-serif, system-ui, sans-serif;
+  --font-fraktion: Fraktion, "Sarabun", "Courier New", system-ui, monospace;
+  --font-grtsk-bold-tera: Grtsk-Bold-Tera, "Sarabun", ui-sans-serif, system-ui, sans-serif;
+  --font-grtsk-semibold-giga: Grtsk-SemiBold-Giga, "Sarabun", ui-sans-serif, system-ui, sans-serif;
+  --font-mondwest: Mondwest, "Sarabun", ui-serif, Georgia, serif;
+  --font-pixter-architect: Pixter-Architect, "Sarabun", ui-sans-serif, system-ui, sans-serif;
+  --font-action-condensed: Action-Condensed, "Sarabun", Impact, sans-serif;
+  --font-condor: Condor, "Sarabun", ui-sans-serif, system-ui, sans-serif;
+  --font-silverspoon: Silverspoon-Light, "Sarabun", ui-serif, Georgia, serif;
+}
+
+
+/* Give Thai tone marks and vowels enough vertical space in the hero and ticker. */
+.performance-pack__hero-text,
+.performance-pack__hero-placeholder-text {
+  line-height: 1.45 !important;
+  font-kerning: normal;
+}
+.performance-pack__ticker-content > span:not([aria-hidden="true"]) {
+  line-height: 1.3 !important;
+  font-kerning: normal;
+}
+
+/* Product search is intentionally removed from the C4C storefront header. */
+#header [aria-label="ค้นหา"] {
+  display: none !important;
+}
+
+/* Keep only the two C4C social links and give them equal space. */
+.footer-social-link-wrapper {
+  width: 50% !important;
+}
+ul:has(.footer-social-link-wrapper) .footer-social-link-wrapper:first-child {
+  border-right: 1px solid var(--color-middle-gray);
+}
+ul:has(.footer-social-link-wrapper) .footer-social-link-wrapper:last-child {
+  border-right: 0;
+}
