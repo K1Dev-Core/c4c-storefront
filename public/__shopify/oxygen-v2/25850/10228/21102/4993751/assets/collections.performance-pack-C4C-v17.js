@@ -2142,7 +2142,8 @@ var yt = class {
   };
 function St({ lenisRef: e, containerRef: t, contentRef: n }) {
   (0, L.useEffect)(() => {
-    if (!(!t.current || !n.current))
+    if (!(!t.current || !n.current)) {
+      let wakeOnWheel;
       return (
         (document.body.style.overflow = `hidden`),
         (e.current = new xt({
@@ -2155,17 +2156,18 @@ function St({ lenisRef: e, containerRef: t, contentRef: n }) {
         e.current.stop(),
         // A failed or interrupted intro timeline can leave Lenis stopped.
         // Wake it on real wheel input so the horizontal collection stays usable.
-        (a = () => {
+        (wakeOnWheel = () => {
           if (!document.querySelector(`.c4c-qv-backdrop, .c4c-cart-backdrop`))
             e.current?.start();
         }),
-        t.current.addEventListener(`wheel`, a, { capture: !0, passive: !0 }),
+        t.current.addEventListener(`wheel`, wakeOnWheel, { capture: !0, passive: !0 }),
         () => {
-          (t.current?.removeEventListener(`wheel`, a, { capture: !0 }),
+          (t.current?.removeEventListener(`wheel`, wakeOnWheel, { capture: !0 }),
             (document.body.style.overflow = `initial`),
             e.current?.destroy());
         }
       );
+    }
   }, []);
 }
 var Ct = { velocity: 0.1 },
