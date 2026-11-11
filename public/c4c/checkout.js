@@ -1,0 +1,260 @@
+(() => {
+  const CART_KEY = "c4c-store-cart";
+  const $ = (selector, root = document) => root.querySelector(selector);
+  const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+  const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
+  const money = (value, currency = "THB") => new Intl.NumberFormat("th-TH", { style: "currency", currency, maximumFractionDigits: 2 }).format(Number(value) || 0);
+  const state = { products: [], settings: {}, items: [], step: 1, method: "pickup", slip: null, customer: null };
+  const catalog = new Map();
+
+  function notice(message, good = false) {
+    const node = $("#notice");
+    node.textContent = message;
+    node.className = `notice show${good ? " ok" : ""}`;
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function cart() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(CART_KEY) || "[]");
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+
+  const cleanItems = () => state.items
+    .map((item) => ({ ...item, product: catalog.get(item.handle) }))
+    .filter((item) => item.product && Number.isInteger(Number(item.quantity)) && Number(item.quantity) > 0);
+  const subtotal = () => cleanItems().reduce((sum, item) => sum + Number(item.product.price) * Number(item.quantity), 0);
+  const shipping = () => state.method === "shipping" ? Number(state.settings.shippingFee || 0) : 0;
+  const total = () => subtotal() + shipping();
+  const productImage = (product) => product?.images?.[0]?.url || product?.image || "/c4c/c4c-logo-white.png";
+
+  function lineItems() {
+    return cleanItems().map(({ product, size, quantity }) => `
+      <article class="line-item">
+        <img src="${esc(productImage(product))}" alt="${esc(product.name)}">
+        <div><strong>${esc(product.name)}</strong><small>ไซซ์ ${esc(size)} × ${Number(quantity)}</small></div>
+        <b>${money(Number(product.price) * Number(quantity), product.currency || "THB")}</b>
+      </article>`).join("");
+  }
+
+  function summary() {
+    return `<section class="box">
+      <div class="section-title"><span class="slash">//</span><h2>รายการสินค้า</h2></div>
+      <div class="line-items">${lineItems()}</div>
+      <div class="totals">
+        <div class="total-row"><span>ยอดสินค้า</span><strong>${money(subtotal())}</strong></div>
+        <div class="total-row"><span>ค่าจัดส่ง</span><strong>${shipping() ? money(shipping()) : "ฟรี"}</strong></div>
+        <div class="total-row grand"><span>ยอดชำระทั้งหมด</span><strong>${money(total())}</strong></div>
+      </div>
+    </section>`;
+  }
+
+  function setStep(step) {
+    state.step = step;
+    $$(".step-panel").forEach((panel) => panel.classList.toggle("active", panel.id === `checkout-step-${step}`));
+    $$('[data-step-indicator]').forEach((node) => {
+      const index = Number(node.dataset.stepIndicator);
+      node.classList.toggle("active", index === step);
+      node.classList.toggle("complete", index < step);
+    });
+    $$(".steps>i").forEach((node, index) => node.classList.toggle("done", index + 1 < step));
+    $("#notice").className = "notice";
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function renderPayment() {
+    const configured = Boolean(state.settings.bankName && state.settings.bankAccountName && state.settings.bankAccountNumber);
+    $("#checkout-step-1").innerHTML = `<div class="checkout-grid">
+      <div class="column summary-column">
+        <section class="box">
+          <div class="section-title"><span class="slash">//</span><h2>วิธีรับสินค้า</h2></div>
+          <div class="fulfillment-options">
+            <label class="fulfillment ${state.method === "pickup" ? "selected" : ""}">
+              <input type="radio" name="fulfillment" value="pickup" ${state.method === "pickup" ? "checked" : ""}>
+              <svg viewBox="0 0 48 48" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20h38l-4-11H9L5 20Z"/><path d="M8 20v21h32V20M5 20c0 5 8 5 8 0 0 5 9 5 9 0 0 5 9 5 9 0 0 5 8 5 8 0M18 41V29h12v12"/></svg>
+              <span><strong>รับเองที่คณะ</strong><small>ไม่มีค่าจัดส่ง</small></span>
+            </label>
+            <label class="fulfillment ${state.method === "shipping" ? "selected" : ""}">
+              <input type="radio" name="fulfillment" value="shipping" ${state.method === "shipping" ? "checked" : ""}>
+              <svg viewBox="0 0 48 48" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h25v22H4zM29 20h8l7 8v6H29z"/><circle cx="13" cy="37" r="4"/><circle cx="36" cy="37" r="4"/><path d="M8 18h16M8 24h11"/></svg>
+              <span><strong>ส่งไปรษณีย์</strong><small>ค่าจัดส่ง ${money(state.settings.shippingFee || 0)}</small></span>
+            </label>
+          </div>
+        </section>
+        ${summary()}
+      </div>
+      <div class="column payment-column">
+        <section class="box">
+          <div class="section-title"><span class="slash">//</span><h2>บัญชีสำหรับโอนเงิน</h2></div>
+          ${configured ? `<div class="account-grid">
+            <div class="account-row"><span>ธนาคาร</span><strong>${esc(state.settings.bankName)}</strong></div>
+            <div class="account-row"><span>ชื่อบัญชี</span><strong>${esc(state.settings.bankAccountName)}</strong></div>
+            <div class="account-row"><span>เลขบัญชี</span><strong>${esc(state.settings.bankAccountNumber)}</strong></div>
+          </div>` : `<div class="missing-account">ยังไม่มีข้อมูลบัญชีรับโอน กรุณาติดต่อร้านค้า</div>`}
+        </section>
+        <div class="actions"><a class="button" href="/">กลับไปเลือกสินค้า</a><button class="button primary" id="to-slip" ${!configured ? "disabled" : ""}>ถัดไป <span aria-hidden="true">→</span></button></div>
+      </div>
+    </div>`;
+
+    $$('input[name="fulfillment"]').forEach((input) => input.addEventListener("change", () => {
+      state.method = input.value;
+      renderPayment();
+    }));
+    $("#to-slip")?.addEventListener("click", () => {
+      if (!configured) return;
+      renderSlip();
+      setStep(2);
+    });
+  }
+
+  function renderSlip() {
+    $("#checkout-step-2").innerHTML = `<div class="slip-step-layout">
+      <section class="box slip-box">
+        <div class="section-title"><span class="slash">//</span><h2>แนบสลิปโอนเงิน</h2></div>
+        <p class="subcopy">ยอดที่ต้องชำระ <strong class="slip-total">${money(total())}</strong></p>
+        <div id="slip-upload-area"></div>
+      </section>
+      <aside class="box slip-order-summary"><h2>สรุปคำสั่งซื้อ</h2><div class="total-row grand"><span>ยอดรวม</span><strong>${money(total())}</strong></div></aside>
+      <div class="actions slip-actions"><button type="button" class="button" id="back-payment">← กลับ</button><button type="button" class="button primary" id="to-recipient">ถัดไป <span aria-hidden="true">→</span></button></div>
+    </div>`;
+    drawSlipUpload();
+    $("#back-payment").addEventListener("click", () => { renderPayment(); setStep(1); });
+    $("#to-recipient").addEventListener("click", () => {
+      if (!state.slip) { notice("กรุณาแนบสลิปก่อนดำเนินการต่อ"); return; }
+      renderRecipient();
+      setStep(3);
+    });
+  }
+
+  function drawSlipUpload() {
+    const area = $("#slip-upload-area");
+    if (!state.slip) {
+      area.innerHTML = `<label class="slip-label" for="slip-file">
+        <input id="slip-file" type="file" accept="image/jpeg,image/png,image/webp">
+        <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M16 21V4m0 0-7 7m7-7 7 7M5 19v8h22v-8"/></svg>
+        <strong>เลือกภาพสลิป</strong><small>JPG, PNG หรือ WEBP · ไม่เกิน 6 MB</small>
+      </label>`;
+      $("#slip-file").addEventListener("change", readSlip);
+      return;
+    }
+    area.innerHTML = `<div class="slip-preview-card">
+      <img class="slip-preview" src="data:${esc(state.slip.type)};base64,${state.slip.data}" alt="ตัวอย่างสลิปที่เลือก">
+      <div class="slip-file-info"><strong>${esc(state.slip.name)}</strong><small>แนบภาพแล้ว</small></div>
+      <button class="remove-slip" type="button" id="remove-slip">ลบภาพ</button>
+    </div>`;
+    $("#remove-slip").addEventListener("click", () => {
+      state.slip = null;
+      drawSlipUpload();
+    });
+  }
+
+  function readSlip(event) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    if (file.size > 6 * 1024 * 1024 || !["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      notice("เลือกภาพ JPG, PNG หรือ WEBP ขนาดไม่เกิน 6 MB");
+      event.target.value = "";
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      state.slip = { name: file.name, type: file.type, data: String(reader.result).split(",")[1] };
+      drawSlipUpload();
+    };
+    reader.onerror = () => notice("อ่านไฟล์สลิปไม่สำเร็จ");
+    reader.readAsDataURL(file);
+  }
+
+  function renderRecipient() {
+    const addressRequired = state.method === "shipping";
+    $("#checkout-step-3").innerHTML = `<section class="box form-box">
+      <div class="section-title"><span class="slash">//</span><h2>ข้อมูลผู้รับ</h2></div>
+      <p class="subcopy">กรอกข้อมูลติดต่อ${addressRequired ? "และที่อยู่จัดส่ง" : "สำหรับรับสินค้า"}</p>
+      <form id="recipient-form" class="recipient-form">
+        <label class="field"><span>ชื่อ-นามสกุล <i>*</i></span><input name="customerName" autocomplete="name" required maxlength="160" placeholder="ชื่อและนามสกุล"></label>
+        <label class="field"><span>เบอร์โทรศัพท์ <i>*</i></span><input name="phone" type="tel" autocomplete="tel" required minlength="8" maxlength="32" placeholder="เบอร์โทรศัพท์"></label>
+        <label class="field"><span>อีเมล <i>*</i></span><input name="customerEmail" type="email" autocomplete="email" required maxlength="254" placeholder="อีเมลสำหรับติดต่อ"></label>
+        <label class="field"><span>ชื่อสกรีนบนเสื้อ</span><input name="namePrint" maxlength="80" placeholder="ภาษาอังกฤษ (ถ้ามี)"></label>
+        <label class="field wide"><span>ช่องทางติดต่ออื่น</span><input name="additionalContact" maxlength="180" placeholder="Facebook, Instagram หรือ LINE (ถ้ามี)"></label>
+        ${addressRequired ? `<label class="field wide"><span>ที่อยู่จัดส่ง <i>*</i></span><textarea name="address1" autocomplete="street-address" required placeholder="บ้านเลขที่ ถนน แขวง/ตำบล"></textarea></label>
+          <label class="field"><span>อำเภอ / เขต <i>*</i></span><input name="district" autocomplete="address-level2" required maxlength="180"></label>
+          <label class="field"><span>จังหวัด <i>*</i></span><input name="province" autocomplete="address-level1" required maxlength="180"></label>
+          <label class="field"><span>รหัสไปรษณีย์ <i>*</i></span><input name="postalCode" autocomplete="postal-code" required maxlength="20"></label>
+          <label class="field"><span>รายละเอียดเพิ่มเติม</span><input name="address2" autocomplete="address-line2" maxlength="180"></label>` : `<input type="hidden" name="address1"><input type="hidden" name="district"><input type="hidden" name="province"><input type="hidden" name="postalCode"><input type="hidden" name="address2">`}
+        <div class="actions wide"><button type="button" class="button" id="back-slip">← กลับ</button><button type="submit" class="button primary">ยืนยันคำสั่งซื้อ <span aria-hidden="true">→</span></button></div>
+      </form>
+    </section>`;
+    $("#back-slip").addEventListener("click", () => { renderSlip(); setStep(2); });
+    $("#recipient-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      state.customer = Object.fromEntries(new FormData(event.currentTarget).entries());
+      await submitOrder();
+    });
+  }
+
+  async function submitOrder() {
+    const button = $('#recipient-form button[type="submit"]');
+    button.disabled = true;
+    button.textContent = "กำลังบันทึกคำสั่งซื้อ…";
+    try {
+      const customer = state.customer;
+      const payload = {
+        customerName: customer.customerName,
+        customerEmail: customer.customerEmail,
+        phone: customer.phone,
+        namePrint: customer.namePrint,
+        additionalContact: customer.additionalContact,
+        fulfillmentMethod: state.method,
+        shippingAddress: { address1: customer.address1, address2: customer.address2, district: customer.district, province: customer.province, postalCode: customer.postalCode },
+        items: cleanItems().map(({ handle, size, quantity }) => ({ handle, size, quantity })),
+        paymentSlip: state.slip,
+      };
+      const response = await fetch("/api/orders", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "บันทึกคำสั่งซื้อไม่สำเร็จ");
+      localStorage.removeItem(CART_KEY);
+      renderSuccess(result.order);
+      setStep(4);
+    } catch (error) {
+      button.disabled = false;
+      button.textContent = "ยืนยันคำสั่งซื้อ →";
+      notice(error.message);
+    }
+  }
+
+  function renderSuccess(order) {
+    $("#checkout-step-4").innerHTML = `<section class="box success-grid">
+      <div class="success-card"><div class="success-icon" aria-hidden="true">✓</div><h2>สั่งซื้อสำเร็จ!</h2>
+        <p class="status-note">ได้รับคำสั่งซื้อและสลิปแล้ว คุณตรวจสอบสถานะได้ที่ประวัติการสั่งซื้อ</p>
+        <div class="order-number"><span>หมายเลขคำสั่งซื้อ</span><strong>#${esc(order.orderNumber)}</strong></div>
+        <div class="success-actions"><a class="button primary" href="/account?tab=orders">ดูประวัติคำสั่งซื้อ</a><a class="button" href="/">กลับไปยังร้านค้า</a></div>
+      </div><div class="column">${summary()}</div>
+    </section>`;
+  }
+
+  async function start() {
+    try {
+      const [catalogResponse, settingsResponse] = await Promise.all([fetch("/api/products"), fetch("/api/storefront")]);
+      if (!catalogResponse.ok || !settingsResponse.ok) throw new Error("โหลดข้อมูลสินค้าไม่สำเร็จ");
+      const catalogData = await catalogResponse.json();
+      const settingsData = await settingsResponse.json();
+      state.products = catalogData.products || [];
+      state.settings = settingsData.settings || catalogData.storefront || {};
+      state.items = cart().filter((item) => state.products.some((product) => product.handle === item.handle));
+      for (const product of state.products) catalog.set(product.handle, product);
+      if (!state.items.length) {
+        $("#checkout-step-1").innerHTML = `<section class="box empty"><h2>ยังไม่มีสินค้าในตะกร้า</h2><p class="status-note">กลับไปเลือกรายการสินค้าก่อนดำเนินการชำระเงิน</p><a class="button primary" href="/">กลับไปยังร้านค้า</a></section>`;
+        return;
+      }
+      if (state.settings.sellingEnabled === false) throw new Error("ร้านปิดรับคำสั่งซื้อชั่วคราว");
+      renderPayment();
+    } catch (error) {
+      $("#checkout-step-1").innerHTML = `<section class="box empty"><h2>ยังไม่สามารถชำระเงินได้</h2><p class="status-note">${esc(error.message)}</p><a class="button primary" href="/">กลับไปยังร้านค้า</a></section>`;
+    }
+  }
+
+  start();
+})();
