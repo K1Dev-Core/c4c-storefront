@@ -11834,10 +11834,5 @@ Error generating stack: ` +
   (0, ce.hydrateRoot)(
     document,
     (0, le.jsx)(S.StrictMode, { children: (0, le.jsx)(oe, {}) }),
-    {
-      onRecoverableError(error, info) {
-        console.warn("C4C hydration recovery", error?.message, info?.componentStack);
-      },
-    },
   );
 });
