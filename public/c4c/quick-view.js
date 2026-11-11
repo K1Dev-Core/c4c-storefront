@@ -33,6 +33,33 @@
     "เสื้อยืด C4C Club — สีเลือดหมู|10.00": "launch-pads",
   };
 
+  const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
+  const formatMoney = (amount, currency = "THB") => currency === "THB"
+    ? `฿${Number(amount).toFixed(2)}`
+    : new Intl.NumberFormat("th-TH", { style: "currency", currency }).format(Number(amount));
+  const productConfigReady = fetch("/api/products", { cache: "no-store" }).then((response) => {
+    if (!response.ok) throw new Error("โหลดรายการสินค้าไม่สำเร็จ");
+    return response.json();
+  }).then((config) => {
+    for (const handle of Object.keys(products)) delete products[handle];
+    for (const handle of Object.keys(handlesByC4cTitleAndPrice)) delete handlesByC4cTitleAndPrice[handle];
+    for (const product of config.products || []) {
+      if (!product.visible) continue;
+      const images = product.images || [];
+      products[product.handle] = {
+        ...product,
+        name: product.name,
+        image: images[0]?.url || "",
+        back: images[1]?.url || images[0]?.url || "",
+        price: Number(product.price).toFixed(2),
+        gallery: images,
+      };
+      handlesByC4cTitleAndPrice[`${product.name}|${Number(product.price).toFixed(2)}`] = product.handle;
+    }
+    window.C4CProducts = config.products || [];
+    return config;
+  }).catch((error) => { console.error("C4C product catalog:", error); return null; });
+
   const styles = `
     .c4c-qv-backdrop{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;padding:24px;background:#000b;backdrop-filter:blur(12px)}
     .c4c-qv{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,.9fr);gap:32px;width:min(860px,92vw);max-height:min(90vh,760px);overflow:auto;padding:32px;background:#111;color:#f2f0e8;font-family:inherit}
@@ -62,7 +89,7 @@
     .c4c-qv-details:hover,.c4c-qv-details:focus-visible{background:#fc44a1;color:#090909!important}
     .c4c-qv-close{position:absolute;top:12px;right:12px;width:42px;height:42px;padding:0;font-size:25px;line-height:1}
     .c4c-cart-backdrop{position:fixed;inset:0;z-index:2147483001;background:#000b;backdrop-filter:blur(8px);display:flex;justify-content:flex-end}
-    .c4c-cart{width:min(520px,100vw);height:100%;overflow:auto;background:#090909;color:#f2f0e8;border-left:1px solid #555;font-family:inherit}
+    .c4c-cart{width:min(520px,100vw);height:100%;overflow:auto;overscroll-behavior:contain;background:#090909;color:#f2f0e8;border-left:1px solid #555;font-family:inherit}
     .c4c-cart-head{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;padding:22px 24px;background:#090909;border-bottom:1px solid #444}
     .c4c-cart-head h2{margin:0;font-size:24px;font-weight:600}
     .c4c-cart-close{display:grid;place-items:center;width:42px;height:42px;border:1px solid #777;background:transparent;color:#fff;cursor:pointer}
@@ -73,44 +100,58 @@
     .c4c-cart-line p{margin:5px 0 0;font-size:14px;color:#c9c6bd}
     .c4c-cart-remove{display:grid;place-items:center;width:36px;height:36px;border:0;background:transparent;color:#c9c6bd;cursor:pointer}
     .c4c-cart-remove:hover{color:#fc44a1}
-    .c4c-cart-empty{padding:56px 24px;text-align:center;color:#ddd}
+    .c4c-cart-content{min-height:calc(100% - 88px);display:flex;flex-direction:column}
+    .c4c-cart-empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;min-height:60vh;padding:48px 28px;text-align:center;color:#ddd}
+    .c4c-cart-empty-icon{width:58px;height:58px;margin-bottom:6px;color:#fc44a1}
+    .c4c-cart-empty h3{margin:0;color:#f2f0e8;font-size:clamp(23px,5vw,30px);line-height:1.35;font-weight:600}
+    .c4c-cart-empty p{margin:0;color:#c9c6bd;font-size:16px;line-height:1.6}
+    .c4c-cart-shop{margin-top:12px;min-width:210px;padding:14px 22px;border:1px solid #f2f0e8;background:#f2f0e8;color:#090909;font:inherit;font-size:17px;font-weight:600;cursor:pointer;transition:background .18s ease,color .18s ease,border-color .18s ease}
+    .c4c-cart-shop:hover,.c4c-cart-shop:focus-visible{border-color:#fc44a1;background:#fc44a1;color:#090909}
     .c4c-cart-foot{display:flex;justify-content:space-between;padding:22px 24px;border-top:1px solid #444;font-size:18px}
-    @media(max-width:640px){.c4c-qv-backdrop{padding:12px}.c4c-qv{grid-template-columns:1fr;gap:18px;width:100%;max-height:94vh;padding:16px}.c4c-qv-slide{aspect-ratio:1.05;max-height:42vh}.c4c-qv-info{gap:16px;padding:0 4px 4px}.c4c-qv-close{top:18px;right:18px;background:#111c}.c4c-qv-nav{width:38px;height:38px}.c4c-cart-head{padding:18px}.c4c-cart-lines{padding:8px 18px}.c4c-cart-line{grid-template-columns:72px 1fr auto;gap:12px}.c4c-cart-line img{width:72px;height:72px}}
+    @media(max-width:640px){.c4c-qv-backdrop{padding:12px}.c4c-qv{grid-template-columns:1fr;gap:18px;width:100%;max-height:94vh;padding:16px}.c4c-qv-slide{aspect-ratio:1.05;max-height:42vh}.c4c-qv-info{gap:16px;padding:0 4px 4px}.c4c-qv-close{top:18px;right:18px;background:#111c}.c4c-qv-nav{width:38px;height:38px}.c4c-cart-head{padding:18px}.c4c-cart-content{min-height:calc(100% - 78px)}.c4c-cart-empty{min-height:calc(100dvh - 78px);padding:32px 22px}.c4c-cart-lines{padding:8px 18px}.c4c-cart-line{grid-template-columns:72px 1fr auto;gap:12px}.c4c-cart-line img{width:72px;height:72px}}
   `;
 
+  function installOverlayStyles() {
+    if (document.getElementById("c4c-qv-styles")) return;
+    const style = document.createElement("style");
+    style.id = "c4c-qv-styles";
+    style.textContent = styles;
+    document.head.append(style);
+  }
+
   function openQuickView(button) {
+    installOverlayStyles();
     const card = button.closest(".performance-pack__product-name-and-price") || button.closest("article") || button.parentElement;
     const originalTitle = card.querySelector(".performance-pack__product-name")?.textContent?.trim();
     const productLink = card.querySelector('a[href*="/products/"]');
     const c4cTitle = card.innerText.match(/เสื้อยืด C4C Club — [^\n]+/)?.[0]?.trim();
     const amount = card.innerText.match(/(?:\$|฿)\s*([\d.]+)/)?.[1];
-    const handle = handlesByC4cTitleAndPrice[`${c4cTitle}|${amount}`] || handlesByOriginalTitle[originalTitle] || productLink?.getAttribute("href")?.split("/products/")[1]?.split(/[?#/]/)[0] || "the-mvp-crew";
+    const handle = button.dataset.c4cHandle || handlesByC4cTitleAndPrice[`${c4cTitle}|${amount}`] || handlesByOriginalTitle[originalTitle] || productLink?.getAttribute("href")?.split("/products/")[1]?.split(/[?#/]/)[0] || Object.keys(products)[0];
     console.info("C4C quick view", originalTitle, handle);
     const product = products[handle] || products["the-mvp-crew"];
     const backdrop = document.createElement("div");
     backdrop.className = "c4c-qv-backdrop";
     backdrop.setAttribute("role", "presentation");
-    backdrop.innerHTML = `<section class="c4c-qv" role="dialog" aria-modal="true" aria-label="ดูสินค้า ${product.name}">
+    const galleryImages = product.gallery?.length ? product.gallery : [{ url: product.image, alt: `${product.name} ด้านหน้า` }];
+    const gallerySlides = galleryImages.map((image, index) => `<div class="c4c-qv-slide"><img class="c4c-qv-image" draggable="false" src="${escapeHtml(image.url)}" alt="${escapeHtml(image.alt || `${product.name} ภาพที่ ${index + 1}`)}"></div>`).join("");
+    const galleryDots = galleryImages.map((_, index) => `<button class="c4c-qv-dot" type="button" aria-label="ดูภาพที่ ${index + 1}" aria-current="${index === 0}"></button>`).join("");
+    const productSizes = product.sizes?.length ? product.sizes : ["S", "M", "L", "XL", "XXL"];
+    const productDescription = [product.description, product.details?.material, product.details?.fit, product.details?.care].filter(Boolean).map(escapeHtml).join("<br>");
+    backdrop.innerHTML = `<section class="c4c-qv" role="dialog" aria-modal="true" aria-label="ดูสินค้า ${escapeHtml(product.name)}">
       <button class="c4c-qv-close" type="button" aria-label="ปิดหน้าต่างสินค้า">×</button>
       <div class="c4c-qv-gallery" aria-label="ภาพสินค้า เลื่อนดูด้านหน้าและด้านหลัง">
-        <div class="c4c-qv-track"><div class="c4c-qv-slide"><img class="c4c-qv-image" draggable="false" src="${product.image}" alt="${product.name} มุมด้านหน้า"></div><div class="c4c-qv-slide"><img class="c4c-qv-image" draggable="false" src="${product.back}" alt="${product.name} มุมด้านหลัง"></div></div>
+        <div class="c4c-qv-track">${gallerySlides}</div>
         <button class="c4c-qv-nav c4c-qv-prev" type="button" aria-label="ดูภาพก่อนหน้า">‹</button><button class="c4c-qv-nav c4c-qv-next" type="button" aria-label="ดูภาพถัดไป">›</button>
-        <div class="c4c-qv-count" aria-live="polite">1 / 2 · ด้านหน้า</div><div class="c4c-qv-pagination"><button class="c4c-qv-dot" type="button" aria-label="ดูด้านหน้า" aria-current="true"></button><button class="c4c-qv-dot" type="button" aria-label="ดูด้านหลัง" aria-current="false"></button></div>
+        <div class="c4c-qv-count" aria-live="polite">1 / ${galleryImages.length} · ภาพที่ 1</div><div class="c4c-qv-pagination">${galleryDots}</div>
       </div>
-      <div class="c4c-qv-info"><div><h2 class="c4c-qv-title">${product.name}</h2><p class="c4c-qv-price">฿${product.price}</p></div>
-        <div><div>เลือกไซซ์</div><div class="c4c-qv-sizes" role="group" aria-label="เลือกไซซ์เสื้อ">${["S", "M", "L", "XL", "XXL"].map((size) => `<button class="c4c-qv-size" type="button" aria-pressed="${size === "M"}">${size}</button>`).join("")}</div></div>
+      <div class="c4c-qv-info"><div><h2 class="c4c-qv-title">${escapeHtml(product.name)}</h2><p class="c4c-qv-price">${formatMoney(product.price, product.currency)}</p><p class="c4c-qv-description">${productDescription}</p></div>
+        <div><div>เลือกไซซ์</div><div class="c4c-qv-sizes" role="group" aria-label="เลือกไซซ์สินค้า">${productSizes.map((size, index) => `<button class="c4c-qv-size" type="button" aria-pressed="${index === 0}">${escapeHtml(size)}</button>`).join("")}</div></div>
         <div class="c4c-qv-actions">
           <button class="c4c-qv-add" type="button"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2l2.2 11.2a2 2 0 0 0 2 1.6h8.9a2 2 0 0 0 1.9-1.5L22 8H6"/><circle cx="10" cy="21" r="1"/><circle cx="19" cy="21" r="1"/></svg><span>ใส่ตะกร้า</span></button>
-          <a class="c4c-qv-details" href="/products/${handle}">ดูรายละเอียดสินค้า</a>
+          <a class="c4c-qv-details" href="/products/${escapeHtml(handle)}">ดูรายละเอียดสินค้า</a>
         </div></div>
     </section>`;
 
-    if (!document.getElementById("c4c-qv-styles")) {
-      const style = document.createElement("style");
-      style.id = "c4c-qv-styles";
-      style.textContent = styles;
-      document.head.append(style);
-    }
     document.body.append(backdrop);
     document.body.style.overflow = "hidden";
     const gallery = backdrop.querySelector(".c4c-qv-gallery");
@@ -123,10 +164,10 @@
     let pointerActive = false;
     let autoplay;
     const showSlide = (index) => {
-      slideIndex = (index + 2) % 2;
+      slideIndex = (index + galleryImages.length) % galleryImages.length;
       track.style.transform = `translateX(-${slideIndex * 100}%)`;
       dots.forEach((dot, dotIndex) => dot.setAttribute("aria-current", String(dotIndex === slideIndex)));
-      count.textContent = `${slideIndex + 1} / 2 · ${slideIndex === 0 ? "ด้านหน้า" : "ด้านหลัง"}`;
+      count.textContent = `${slideIndex + 1} / ${galleryImages.length} · ${galleryImages[slideIndex]?.alt || `ภาพที่ ${slideIndex + 1}`}`;
     };
     const stopAutoplay = () => window.clearTimeout(autoplay);
     const startAutoplay = () => {
@@ -198,7 +239,8 @@
   let queuedQuickViewButton = null;
   const markStorefrontReady = () => window.setTimeout(() => {
     storefrontReady = true;
-    if (queuedQuickViewButton?.isConnected) openQuickView(queuedQuickViewButton);
+    const pendingButton = queuedQuickViewButton;
+    if (pendingButton?.isConnected) productConfigReady.then(() => { if (pendingButton.isConnected) openQuickView(pendingButton); });
     queuedQuickViewButton = null;
   }, 2200);
   if (document.readyState === "complete") markStorefrontReady();
@@ -218,7 +260,7 @@
   function readCart() {
     try {
       const saved = JSON.parse(localStorage.getItem(CART_KEY) || "[]");
-      return Array.isArray(saved) ? saved.filter((item) => products[item?.handle] && ["S", "M", "L", "XL", "XXL"].includes(item?.size)).map((item) => ({ handle: item.handle, size: item.size, quantity: Math.max(1, Math.min(99, Number(item.quantity) || 1)) })) : [];
+    return Array.isArray(saved) ? saved.filter((item) => products[item?.handle] && products[item.handle].sizes.includes(item?.size)).map((item) => ({ handle: item.handle, size: item.size, quantity: Math.max(1, Math.min(99, Number(item.quantity) || 1)) })) : [];
     } catch { return []; }
   }
   function saveCart(items) {
@@ -241,6 +283,7 @@
     badge.style.cssText = total ? "display:flex;width:20px;height:20px;background:#fc44a1;color:#090909;font-size:11px;" : "display:none;width:0;height:0";
   }
   function openCart() {
+    installOverlayStyles();
     document.querySelector(".c4c-cart-backdrop")?.remove();
     const backdrop = document.createElement("div");
     backdrop.className = "c4c-cart-backdrop";
@@ -252,12 +295,18 @@
     const render = () => {
       const items = readCart();
       const content = backdrop.querySelector(".c4c-cart-content");
-      if (!items.length) { content.innerHTML = `<p class="c4c-cart-empty">ยังไม่มีสินค้าในตะกร้า</p>`; return; }
+      if (!items.length) { content.innerHTML = `<div class="c4c-cart-empty"><svg class="c4c-cart-empty-icon" aria-hidden="true" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 17h32l-3 26H11L8 17Z"/><path d="M17 18v-5a7 7 0 0 1 14 0v5"/><path d="M18 27c1.5 2 3.5 3 6 3s4.5-1 6-3"/></svg><h3>ยังไม่มีสินค้าในตะกร้า</h3><p>ยังเลือกไม่ถูกใช่ไหม? เลือกเสื้อ C4C ที่ชอบแล้วกลับมาได้เลย</p><button class="c4c-cart-shop" type="button">เลือกดูสินค้า</button></div>`; return; }
+      const currency = products[items[0].handle].currency;
       const total = items.reduce((sum, item) => sum + Number(products[item.handle].price) * item.quantity, 0);
-      content.innerHTML = `<div class="c4c-cart-lines">${items.map((item, index) => { const product = products[item.handle]; return `<article class="c4c-cart-line"><img src="${product.image}" alt="${product.name}"><div><h3>${product.name}</h3><p>ไซซ์ ${item.size} · จำนวน ${item.quantity}</p><p>฿${(Number(product.price) * item.quantity).toFixed(2)}</p></div><button class="c4c-cart-remove" type="button" data-remove-index="${index}" aria-label="ลบ ${product.name}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6m4-6v6M5 7l1 14h12l1-14M9 7V4h6v3"/></svg></button></article>`; }).join("")}</div><div class="c4c-cart-foot"><span>ยอดรวม</span><strong>฿${total.toFixed(2)}</strong></div>`;
+      content.innerHTML = `<div class="c4c-cart-lines">${items.map((item, index) => { const product = products[item.handle]; return `<article class="c4c-cart-line"><img src="${escapeHtml(product.image)}" alt="${escapeHtml(product.name)}"><div><h3>${escapeHtml(product.name)}</h3><p>ไซซ์ ${escapeHtml(item.size)} · จำนวน ${item.quantity}</p><p>${formatMoney(Number(product.price) * item.quantity, product.currency)}</p></div><button class="c4c-cart-remove" type="button" data-remove-index="${index}" aria-label="ลบ ${escapeHtml(product.name)}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6m4-6v6M5 7l1 14h12l1-14M9 7V4h6v3"/></svg></button></article>`; }).join("")}</div><div class="c4c-cart-foot"><span>ยอดรวม</span><strong>${formatMoney(total, currency)}</strong></div>`;
     };
     backdrop.addEventListener("click", (event) => {
       if (event.target === backdrop || event.target.closest(".c4c-cart-close")) { close(); return; }
+      if (event.target.closest(".c4c-cart-shop")) {
+        close();
+        document.querySelector(".performance-pack__grid-apparel-template-1")?.scrollIntoView({ behavior: "smooth", block: "center", inline: "start" });
+        return;
+      }
       const remove = event.target.closest("[data-remove-index]");
       if (remove) { const items = readCart(); items.splice(Number(remove.dataset.removeIndex), 1); saveCart(items); render(); }
     });
@@ -280,10 +329,11 @@
     if (button.textContent.trim() === "ดูสินค้า" || button.textContent.trim() === "QUICK VIEW") {
       event.preventDefault();
       event.stopImmediatePropagation();
-      if (storefrontReady) openQuickView(button);
+      if (storefrontReady) productConfigReady.then(() => { if (button.isConnected) openQuickView(button); });
       else queuedQuickViewButton = button;
     } else return;
   }, true);
   document.addEventListener("DOMContentLoaded", updateCartBadge);
   updateCartBadge();
+  productConfigReady.then(updateCartBadge);
 })();

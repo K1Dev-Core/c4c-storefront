@@ -1938,7 +1938,7 @@ function Ar({ menu: e }) {
             className: `flex items-center justify-end grow basis-0 gap-7 md:gap-10`,
             children: [
               (0, W.jsxs)(`a`, {
-                href: `https://shopify.com/45848363030/account`,
+                href: `/account`,
                 className: `text-h6`,
                 "aria-label": `บัญชีผู้ใช้`,
                 children: [
@@ -7283,7 +7283,7 @@ function Wc({ menu: e, ...t }) {
                 (0, W.jsx)(`div`, {
                   className: `border-y border-dark-gray`,
                   children: (0, W.jsx)(`a`, {
-                    href: `https://shopify.com/45848363030/account`,
+                    href: `/account`,
                     onClick: n,
                     className: `text-h5 py-3 block`,
                     children: `บัญชีผู้ใช้`,
@@ -7740,7 +7740,7 @@ function cl({ children: e, collection: t }) {
     o = r();
   return i
     ? (0, W.jsxs)(`html`, {
-        lang: `en`,
+        lang: `th`,
         className: y(
           a && `bg-black`,
           o.pathname === `/collections/dev-mode` &&

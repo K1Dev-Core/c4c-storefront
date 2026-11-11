@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>บัญชีของฉัน | C4C Store</title>
+  <style>
+    :root{color-scheme:dark;--pink:#fc44a1;--paper:#f2f0e8;--panel:#141414;--muted:#aaa}
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;background:#090909;color:var(--paper);font:16px/1.6 system-ui,"IBM Plex Sans Thai",sans-serif}
+    header{height:72px;display:flex;align-items:center;justify-content:space-between;padding:0 clamp(20px,5vw,72px);border-bottom:1px solid #343434;background:#050505}
+    a{color:inherit}header a{text-decoration:none}.brand{font-size:24px;font-weight:800;font-style:italic;letter-spacing:-1.5px}
+    main{min-height:calc(100vh - 72px);display:grid;place-items:center;padding:28px}.card{width:min(100%,520px);padding:clamp(28px,6vw,52px);border:1px solid #393939;background:linear-gradient(145deg,#171717,#0d0d0d);text-align:center}
+    .mark{display:grid;place-items:center;width:64px;height:64px;margin:0 auto 20px;border:1px solid var(--pink);color:var(--pink);font-weight:800;font-size:22px}
+    h1{margin:0;font-size:clamp(27px,5vw,38px);line-height:1.3}p{color:#c8c6c0}.user{margin:26px 0;padding:20px;border:1px solid #333;background:#0a0a0a}.user img{width:64px;height:64px;border-radius:50%;object-fit:cover}.role{display:inline-flex;padding:4px 10px;border:1px solid #555;font-size:13px}.role.admin{border-color:var(--pink);color:var(--pink)}
+    .button{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:54px;margin-top:14px;padding:12px 18px;border:1px solid var(--paper);background:var(--paper);color:#090909;text-decoration:none;font:inherit;font-weight:700;cursor:pointer}.button:hover{border-color:var(--pink);background:var(--pink)}.button.secondary{background:transparent;color:var(--paper)}.button:disabled{opacity:.5;cursor:not-allowed}
+    .notice{margin-top:20px;padding:12px;border:1px solid #65471d;background:#21180c;color:#f3d5a1;font-size:14px}.actions{display:grid;gap:10px;margin-top:20px}.status{min-height:24px;color:#ffb1d6;font-size:14px}
+  </style>
+</head>
+<body>
+  <header><a class="brand" href="/">C4C Store</a><a href="/">กลับหน้าร้าน</a></header>
+  <main><section class="card" aria-live="polite"><div class="mark" aria-hidden="true">C4C</div><h1>บัญชีของฉัน</h1><div id="account-content"><p>กำลังโหลดบัญชี...</p></div></section></main>
+  <script src="/account.js" defer></script>
+</body>
+</html>

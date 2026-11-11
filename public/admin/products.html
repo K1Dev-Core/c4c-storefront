@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>จัดการสินค้า | C4C Store</title>
+  <style>
+    :root{color-scheme:dark;--pink:#fc44a1;--bg:#101010;--panel:#1b1b1b;--muted:#aaa}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f4f1e9;font:16px/1.55 system-ui,"IBM Plex Sans Thai",sans-serif}
+    header{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;padding:16px max(20px,calc((100vw - 1180px)/2));background:#080808;border-bottom:1px solid #343434}
+    header a{color:var(--pink);text-decoration:none}main{max-width:1180px;margin:32px auto;padding:0 20px}.layout{display:grid;grid-template-columns:270px minmax(0,1fr);gap:22px}.panel{background:var(--panel);border:1px solid #383838;padding:20px}.list{display:grid;align-content:start;gap:8px}.product-choice{display:flex;align-items:center;gap:10px;width:100%;padding:8px;border:1px solid transparent;background:#111;color:inherit;text-align:left;cursor:pointer}.product-choice[aria-pressed=true]{border-color:var(--pink)}.product-choice img{width:48px;height:48px;object-fit:contain;background:#080808}h1{margin:0;font-size:25px}h2{margin:0 0 8px;font-size:20px}.sub{margin:4px 0 18px;color:var(--muted)}.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.field{display:grid;gap:5px}.field.full{grid-column:1/-1}label{font-size:14px;color:#ddd}input,textarea,select{width:100%;padding:10px 12px;border:1px solid #555;background:#090909;color:#fff;font:inherit}textarea{min-height:86px;resize:vertical}.help{color:var(--muted);font-size:12px}.checks{display:flex;gap:20px;flex-wrap:wrap;margin:14px 0}.checks label{display:flex;align-items:center;gap:8px}.checks input{width:auto;accent-color:var(--pink)}.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}.btn{padding:10px 16px;border:1px solid #777;background:transparent;color:#fff;font:inherit;cursor:pointer}.btn.primary{border-color:var(--pink);background:var(--pink);color:#111;font-weight:700}.btn.danger{border-color:#a44;color:#ffbaba}.status{min-height:24px;margin-top:12px;color:#9fdbb2}.image-list{display:grid;gap:8px}.image-row{display:grid;grid-template-columns:minmax(0,1fr) 110px 40px;gap:8px}.preview{display:flex;gap:8px;overflow:auto;margin-top:8px}.preview img{width:90px;height:90px;object-fit:contain;background:#080808;border:1px solid #444}.top-actions{display:flex;gap:8px}@media(max-width:760px){.layout{grid-template-columns:1fr}.list{grid-template-columns:repeat(2,minmax(0,1fr))}.form-grid{grid-template-columns:1fr}.field.full{grid-column:auto}header{align-items:flex-start;gap:10px}}
+  </style>
+</head>
+<body>
+  <header><strong>C4C Store · จัดการสินค้า</strong><nav class="top-actions"><a href="/admin/users">จัดการสิทธิ์ผู้ใช้</a><a href="/">ดูหน้าร้าน</a></nav></header>
+  <main>
+    <h1>ตั้งค่าสินค้าจากเซิร์ฟเวอร์</h1>
+    <p class="sub">แก้ไขข้อมูล รูป ราคา ไซซ์ และสถานะได้ที่นี่ ข้อมูลบันทึกลงไฟล์ config ของเซิร์ฟเวอร์ทันที</p>
+    <div class="layout">
+      <aside class="panel"><div class="actions" style="margin:0 0 12px"><button id="add" class="btn primary" type="button">＋ เพิ่มสินค้า</button></div><div id="product-list" class="list"></div></aside>
+      <section class="panel">
+        <form id="product-form">
+          <div class="form-grid">
+            <div class="field"><label for="handle">รหัสสินค้า (handle)</label><input id="handle" required pattern="[a-z0-9]+(-[a-z0-9]+)*"><small class="help">ใช้ตัวพิมพ์เล็ก ตัวเลข และขีดกลาง</small></div>
+            <div class="field"><label for="sku">SKU</label><input id="sku"></div>
+            <div class="field full"><label for="name">ชื่อสินค้า</label><input id="name" required></div>
+            <div class="field full"><label for="description">รายละเอียดสินค้า</label><textarea id="description"></textarea></div>
+            <div class="field"><label for="price">ราคา</label><input id="price" type="number" min="0" step="0.01" required></div>
+            <div class="field"><label for="currency">สกุลเงิน</label><select id="currency"><option value="THB">THB · บาท</option><option value="USD">USD · ดอลลาร์</option><option value="JPY">JPY · เยน</option><option value="EUR">EUR · ยูโร</option></select></div>
+            <div class="field"><label for="color">สี / ตัวเลือก</label><input id="color"></div>
+            <div class="field"><label for="sizes">ไซซ์</label><input id="sizes" placeholder="S, M, L, XL, XXL"></div>
+            <div class="field"><label for="material">เนื้อผ้า</label><input id="material"></div>
+            <div class="field"><label for="fit">ทรงเสื้อ</label><input id="fit"></div>
+            <div class="field full"><label for="care">คำแนะนำการดูแล</label><input id="care"></div>
+            <div class="field full"><label for="frame-url">ภาพในกรอบมุมของหน้าร้าน</label><input id="frame-url" placeholder="/c4c/products/front.png"><label for="frame-alt">คำอธิบายภาพในกรอบ</label><input id="frame-alt"></div>
+            <div class="field full"><label for="side-url">ภาพประกอบด้านข้างสินค้า</label><input id="side-url" placeholder="/c4c/products/side.png"><label for="side-alt">คำอธิบายภาพด้านข้าง</label><input id="side-alt"></div>
+            <div class="field full"><label>ภาพใน modal (หนึ่งรูปต่อหนึ่งบรรทัด: URL | คำอธิบาย)</label><div id="images" class="image-list"></div><small class="help">กำหนดภาพและลำดับที่ต้องการให้ลูกค้าเลื่อนดูใน modal ได้ที่นี่</small><div class="preview" id="preview"></div><label for="upload-target">ให้อัปโหลดไปใช้เป็น</label><select id="upload-target"><option value="gallery">ภาพใน modal</option><option value="frame">ภาพในกรอบมุม</option><option value="side">ภาพประกอบด้านข้าง</option></select><label for="upload">อัปโหลดรูปจากเครื่อง (PNG/JPG/WEBP/AVIF ไม่เกิน 8 MB ต่อรูป)</label><input id="upload" type="file" accept="image/png,image/jpeg,image/webp,image/avif" multiple></div>
+          </div>
+          <div class="checks"><label><input id="visible" type="checkbox"> แสดงในหน้าร้าน</label><label><input id="available" type="checkbox"> พร้อมขาย</label><label><input id="featured" type="checkbox"> สินค้าแนะนำ</label></div>
+          <div class="actions"><button class="btn primary" type="submit">บันทึกลงเซิร์ฟเวอร์</button><button id="delete" class="btn danger" type="button">ลบสินค้า</button></div>
+          <div id="status" class="status" role="status" aria-live="polite"></div>
+        </form>
+      </section>
+    </div>
+  </main>
+  <script src="/admin/products.js" defer></script>
+</body>
+</html>

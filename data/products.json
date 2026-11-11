@@ -1,0 +1,258 @@
+{
+  "schemaVersion": 1,
+  "currency": "THB",
+  "products": [
+    {
+      "handle": "the-mvp-crew",
+      "name": "เสื้อยืด C4C Club — สีดำ",
+      "description": "เสื้อยืดคอกลม C4C สีดำ พิมพ์ลายหน้าและหลัง",
+      "price": 45,
+      "currency": "THB",
+      "color": "ดำ",
+      "sku": "C4C-TEE-BLK",
+      "available": true,
+      "visible": true,
+      "featured": false,
+      "frameImage": {
+        "url": "/c4c/black.png",
+        "alt": "เสื้อ C4C สีดำ ด้านหน้า"
+      },
+      "sideImage": {
+        "url": "/c4c/products/c4c-tee-side-black.png",
+        "alt": "นายแบบสวมเสื้อ C4C สีดำ — ภาพด้านข้าง"
+      },
+      "sizes": [
+        "S",
+        "M",
+        "L",
+        "XL",
+        "XXL"
+      ],
+      "images": [
+        {
+          "url": "/c4c/black.png",
+          "alt": "เสื้อ C4C สีดำ ด้านหน้า"
+        },
+        {
+          "url": "/c4c/gallery/black-back.jpg",
+          "alt": "เสื้อ C4C สีดำ ด้านหลัง"
+        }
+      ],
+      "details": {
+        "material": "ผ้าคอตตอน",
+        "fit": "ทรงโอเวอร์ไซซ์",
+        "care": "ซักกลับด้านด้วยน้ำเย็น"
+      }
+    },
+    {
+      "handle": "sprint-quarter-zip",
+      "name": "เสื้อยืด C4C Club — สีขาว",
+      "description": "เสื้อยืดคอกลม C4C สีขาว พิมพ์ลายหน้าและหลัง",
+      "price": 50,
+      "currency": "THB",
+      "color": "ขาว",
+      "sku": "C4C-TEE-WHT",
+      "available": true,
+      "visible": true,
+      "featured": false,
+      "frameImage": {
+        "url": "/c4c/white.png",
+        "alt": "เสื้อ C4C สีขาว ด้านหน้า"
+      },
+      "sideImage": {
+        "url": "/c4c/products/c4c-tee-side-white.png",
+        "alt": "นายแบบสวมเสื้อ C4C สีขาว — ภาพด้านข้าง"
+      },
+      "sizes": [
+        "S",
+        "M",
+        "L",
+        "XL",
+        "XXL"
+      ],
+      "images": [
+        {
+          "url": "/c4c/white.png",
+          "alt": "เสื้อ C4C สีขาว ด้านหน้า"
+        },
+        {
+          "url": "/c4c/gallery/white-back.jpg",
+          "alt": "เสื้อ C4C สีขาว ด้านหลัง"
+        }
+      ],
+      "details": {
+        "material": "ผ้าคอตตอน",
+        "fit": "ทรงโอเวอร์ไซซ์",
+        "care": "ซักกลับด้านด้วยน้ำเย็น"
+      }
+    },
+    {
+      "handle": "velocity-long-sleeve-tee",
+      "name": "เสื้อยืด C4C Club — สีเลือดหมู",
+      "description": "เสื้อยืดคอกลม C4C สีเลือดหมู พิมพ์ลายหน้าและหลัง",
+      "price": 30,
+      "currency": "THB",
+      "color": "เลือดหมู",
+      "sku": "C4C-TEE-BRG",
+      "available": true,
+      "visible": true,
+      "featured": false,
+      "frameImage": {
+        "url": "/c4c/burgundy.png",
+        "alt": "เสื้อ C4C สีเลือดหมู ด้านหน้า"
+      },
+      "sideImage": {
+        "url": "/c4c/products/c4c-tee-side-burgundy.png",
+        "alt": "นายแบบสวมเสื้อ C4C สีเลือดหมู — ภาพด้านข้าง"
+      },
+      "sizes": [
+        "S",
+        "M",
+        "L",
+        "XL",
+        "XXL"
+      ],
+      "images": [
+        {
+          "url": "/c4c/burgundy.png",
+          "alt": "เสื้อ C4C สีเลือดหมู ด้านหน้า"
+        },
+        {
+          "url": "/c4c/gallery/burgundy-back.jpg",
+          "alt": "เสื้อ C4C สีเลือดหมู ด้านหลัง"
+        }
+      ],
+      "details": {
+        "material": "ผ้าคอตตอน",
+        "fit": "ทรงโอเวอร์ไซซ์",
+        "care": "ซักกลับด้านด้วยน้ำเย็น"
+      }
+    },
+    {
+      "handle": "front-runner-tee",
+      "name": "เสื้อยืด C4C Club — สีชมพู",
+      "description": "เสื้อยืดคอกลม C4C สีชมพู พิมพ์ลายหน้าและหลัง",
+      "price": 25,
+      "currency": "THB",
+      "color": "ชมพู",
+      "sku": "C4C-TEE-PNK",
+      "available": true,
+      "visible": true,
+      "featured": false,
+      "frameImage": {
+        "url": "/c4c/pink.png",
+        "alt": "เสื้อ C4C สีชมพู ด้านหน้า"
+      },
+      "sideImage": {
+        "url": "/c4c/products/c4c-tee-side-pink.png",
+        "alt": "นายแบบสวมเสื้อ C4C สีชมพู — ภาพด้านข้าง"
+      },
+      "sizes": [
+        "S",
+        "M",
+        "L",
+        "XL",
+        "XXL"
+      ],
+      "images": [
+        {
+          "url": "/c4c/pink.png",
+          "alt": "เสื้อ C4C สีชมพู ด้านหน้า"
+        },
+        {
+          "url": "/c4c/gallery/pink-back.jpg",
+          "alt": "เสื้อ C4C สีชมพู ด้านหลัง"
+        }
+      ],
+      "details": {
+        "material": "ผ้าคอตตอน",
+        "fit": "ทรงโอเวอร์ไซซ์",
+        "care": "ซักกลับด้านด้วยน้ำเย็น"
+      }
+    },
+    {
+      "handle": "power-on-tee",
+      "name": "เสื้อยืด C4C Club — สีน้ำเงินกรมท่า",
+      "description": "เสื้อยืดคอกลม C4C สีน้ำเงินกรมท่า พิมพ์ลายหน้าและหลัง",
+      "price": 25,
+      "currency": "THB",
+      "color": "กรมท่า",
+      "sku": "C4C-TEE-NVY",
+      "available": true,
+      "visible": true,
+      "featured": false,
+      "frameImage": {
+        "url": "/c4c/navy.png",
+        "alt": "เสื้อ C4C สีกรมท่า ด้านหน้า"
+      },
+      "sideImage": {
+        "url": "/c4c/products/c4c-tee-side-navy.png",
+        "alt": "นายแบบสวมเสื้อ C4C สีกรมท่า — ภาพด้านข้าง"
+      },
+      "sizes": [
+        "S",
+        "M",
+        "L",
+        "XL",
+        "XXL"
+      ],
+      "images": [
+        {
+          "url": "/c4c/navy.png",
+          "alt": "เสื้อ C4C สีกรมท่า ด้านหน้า"
+        },
+        {
+          "url": "/c4c/gallery/navy-back.jpg",
+          "alt": "เสื้อ C4C สีกรมท่า ด้านหลัง"
+        }
+      ],
+      "details": {
+        "material": "ผ้าคอตตอน",
+        "fit": "ทรงโอเวอร์ไซซ์",
+        "care": "ซักกลับด้านด้วยน้ำเย็น"
+      }
+    },
+    {
+      "handle": "commerce-champion-tee",
+      "name": "เสื้อยืด C4C Club — สีเหลือง",
+      "description": "เสื้อยืดคอกลม C4C สีเหลือง พิมพ์ลายหน้าและหลัง",
+      "price": 25,
+      "currency": "THB",
+      "color": "เหลือง",
+      "sku": "C4C-TEE-YLW",
+      "available": true,
+      "visible": true,
+      "featured": false,
+      "frameImage": {
+        "url": "/c4c/yellow.png",
+        "alt": "เสื้อ C4C สีเหลือง ด้านหน้า"
+      },
+      "sideImage": {
+        "url": "/c4c/products/c4c-tee-side-yellow.png",
+        "alt": "นายแบบสวมเสื้อ C4C สีเหลือง — ภาพด้านข้าง"
+      },
+      "sizes": [
+        "S",
+        "M",
+        "L",
+        "XL",
+        "XXL"
+      ],
+      "images": [
+        {
+          "url": "/c4c/yellow.png",
+          "alt": "เสื้อ C4C สีเหลือง ด้านหน้า"
+        },
+        {
+          "url": "/c4c/gallery/yellow-back.jpg",
+          "alt": "เสื้อ C4C สีเหลือง ด้านหลัง"
+        }
+      ],
+      "details": {
+        "material": "ผ้าคอตตอน",
+        "fit": "ทรงโอเวอร์ไซซ์",
+        "care": "ซักกลับด้านด้วยน้ำเย็น"
+      }
+    }
+  ]
+}

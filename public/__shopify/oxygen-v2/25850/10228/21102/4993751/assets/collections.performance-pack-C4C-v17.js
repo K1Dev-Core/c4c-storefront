@@ -576,10 +576,7 @@ function Me({
               children: (0, H.jsx)(`div`, {
                 className: `performance-pack__hero-title text-[11vw] md:text-[9vw] xl:text-[170px] text-nowrap text-center leading-[1] overflow-hidden`,
                 "data-text": `คอลเลกชัน`,
-                children: (0, H.jsx)(`span`, {
-                  className: `sr-only`,
-                  children: `คอลเลกชัน`,
-                }),
+                children: C4cTitleText(`คอลเลกชัน`),
               }),
             }),
             (0, H.jsx)(`div`, {
@@ -587,10 +584,7 @@ function Me({
               children: (0, H.jsx)(`div`, {
                 className: `performance-pack__hero-title text-[14vw] md:text-[12vw] xl:text-[220px] text-nowrap text-center leading-[1] tracking-tight overflow-hidden`,
                 "data-text": `C4C`,
-                children: (0, H.jsx)(`span`, {
-                  className: `sr-only`,
-                  children: `C4C`,
-                }),
+                children: C4cTitleText(`C4C`),
               }),
             }),
           ],
@@ -600,16 +594,25 @@ function Me({
   );
 }
 function Ne(e) {
-  let t = e.dataset.text;
-  if (t) {
-    e.innerHTML = ``;
-    for (let n of t) {
-      let t = document.createElement(`span`);
-      ((t.className = `performance-pack__hero-title-letter relative inline-block`),
-        (t.textContent = n),
-        e.appendChild(t));
-    }
-  }
+  // Letter spans are rendered by React so animation setup never mutates
+  // server-rendered children during hydration.
+}
+function C4cTitleText(e) {
+  return (0, H.jsxs)(H.Fragment, {
+    children: [
+      (0, H.jsx)(`span`, { className: `sr-only`, children: e }),
+      ...Array.from(e).map((letter, index) =>
+        (0, H.jsx)(
+          `span`,
+          {
+            className: `performance-pack__hero-title-letter relative inline-block`,
+            children: letter,
+          },
+          index,
+        ),
+      ),
+    ],
+  });
 }
 function Pe({ className: e }) {
   return (0, H.jsxs)(H.Fragment, {
@@ -1043,6 +1046,10 @@ function Re({ product: e, imageSrc: t, shoppableImageData: n, mobile: r }) {
       (0, H.jsxs)(`div`, {
         className: `image-placeholder relative min-w-[25vmin] aspect-[2/3] md:aspect-[9/10] self-stretch md:self-end justify-self-end md:justify-self-stretch col-[2/span_1] row-[4/span_2] md:row-[3/span_3]`,
         children: [
+          (0, H.jsx)(`div`, { className: `absolute top-0 left-0 w-[5%] h-[5%] border-t-1 border-l-1 border-white` }),
+          (0, H.jsx)(`div`, { className: `absolute bottom-0 left-0 w-[5%] h-[5%] border-b-1 border-l-1 border-white` }),
+          (0, H.jsx)(`div`, { className: `absolute top-0 right-0 w-[5%] h-[5%] border-t-1 border-r-1 border-white` }),
+          (0, H.jsx)(`div`, { className: `absolute bottom-0 right-0 w-[5%] h-[5%] border-b-1 border-r-1 border-white` }),
           (0, H.jsx)(`img`, {
             src:
               t || c4cProductImage(e.handle),
@@ -1219,12 +1226,13 @@ function Be() {
         (0, H.jsxs)(`div`, {
           className: `px-4 pt-4 sm:pt-10 2xl:pt-20 border-t border-middle-gray flex flex-col`,
           children: [
-            (0, H.jsx)(f, {
-              to: `https://www.shopify.com/`,
-              "aria-label": `ขับเคลื่อนด้วย Shopify`,
-              children: (0, H.jsx)(c, {
-                name: `powered-by-shopify`,
-                className: `w-[160px] mt-4 sm:mt-8`,
+            (0, H.jsx)(`a`, {
+              href: `/`,
+              "aria-label": `C4C Store`,
+              children: (0, H.jsx)(`img`, {
+                src: `/c4c/c4c-logo-white.png`,
+                alt: `C4C Store`,
+                className: `max-md:w-[160px] w-[180px] my-8 h-auto`,
               }),
             }),
           ],
@@ -3633,6 +3641,20 @@ var It = () => [
     return (
       (0, L.useEffect)(() => {
         m(Rt());
+        const handleWheel = (event) => {
+          const scroller = document.querySelector(".performance-pack__grid-apparel-template-1")?.closest(".overflow-auto");
+          if (!scroller) return;
+          if (document.querySelector(".c4c-qv-backdrop, .c4c-cart-backdrop")) return;
+          const delta = Math.abs(event.deltaY) >= Math.abs(event.deltaX) ? event.deltaY : event.deltaX;
+          if (!delta) return;
+          const maxScroll = scroller.scrollWidth - scroller.clientWidth;
+          if (maxScroll <= 0) return;
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          scroller.scrollLeft = Math.max(0, Math.min(maxScroll, scroller.scrollLeft + delta * 1.35));
+        };
+        window.addEventListener("wheel", handleWheel, { capture: true, passive: false });
+        return () => window.removeEventListener("wheel", handleWheel, { capture: true });
       }, []),
       St({ lenisRef: l, containerRef: o, contentRef: s }),
       jt({
