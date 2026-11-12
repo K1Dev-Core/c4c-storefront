@@ -3,9 +3,9 @@
   "products": [
     {
       "sku": "C4C-TEE-PNK",
-      "name": "เสื้อยืด C4C Club — สีชมพู",
+      "name": "เสื้อคอกลม C4C 2026 — สีชมพู",
       "color": "ชมพู",
-      "price": 25,
+      "price": 199,
       "sizes": [
         "S",
         "M",
@@ -19,12 +19,16 @@
       "handle": "front-runner-tee",
       "images": [
         {
-          "alt": "เสื้อ C4C สีชมพู ด้านหน้า",
-          "url": "/c4c/pink.png"
+          "alt": "เสื้อคอกลม C4C 2026 สีชมพู ด้านหน้า",
+          "url": "/c4c/products/2026/c4c-2026-pink-front.webp"
         },
         {
-          "alt": "เสื้อ C4C สีชมพู ด้านหลัง",
-          "url": "/c4c/gallery/pink-back.jpg"
+          "alt": "เสื้อคอกลม C4C 2026 สีชมพู ด้านหลัง",
+          "url": "/c4c/products/2026/c4c-2026-pink-back.webp"
+        },
+        {
+          "alt": "นายแบบสวมเสื้อ C4C 2026 สีชมพู",
+          "url": "/c4c/products/2026/c4c-2026-pink-model.webp"
         }
       ],
       "visible": true,
@@ -32,20 +36,27 @@
       "featured": false,
       "available": true,
       "sideImage": {
-        "alt": "นายแบบสวมเสื้อ C4C สีชมพู — ภาพด้านข้าง",
-        "url": "/c4c/products/c4c-tee-side-pink.webp"
+        "alt": "นายแบบสวมเสื้อ C4C 2026 สีชมพู",
+        "url": "/c4c/products/2026/c4c-2026-pink-model.webp"
       },
       "sizeSetId": "c4c-crewneck",
       "frameImage": {
-        "alt": "เสื้อ C4C สีชมพู ด้านหน้า",
-        "url": "/c4c/pink.png"
+        "alt": "เสื้อคอกลม C4C 2026 สีชมพู ด้านหน้า",
+        "url": "/c4c/products/2026/c4c-2026-pink-front.webp"
+      },
+      "addon": {
+        "enabled": true,
+        "name": "ริสแบนด์ C4C 2026",
+        "price": 30,
+        "image": "/c4c/addons/c4c-code-bracelet.webp",
+        "imageAlt": "ริสแบนด์ C4C 2026"
       }
     },
     {
       "sku": "C4C-TEE-NVY",
-      "name": "เสื้อยืด C4C Club — สีน้ำเงินกรมท่า",
-      "color": "กรมท่า",
-      "price": 25,
+      "name": "เสื้อคอกลม C4C 2026 — สีกรม",
+      "color": "กรม",
+      "price": 199,
       "sizes": [
         "S",
         "M",
@@ -59,12 +70,16 @@
       "handle": "power-on-tee",
       "images": [
         {
-          "alt": "เสื้อ C4C สีกรมท่า ด้านหน้า",
-          "url": "/c4c/navy.png"
+          "alt": "เสื้อคอกลม C4C 2026 สีกรม ด้านหน้า",
+          "url": "/c4c/products/2026/c4c-2026-navy-front.webp"
         },
         {
-          "alt": "เสื้อ C4C สีกรมท่า ด้านหลัง",
-          "url": "/c4c/gallery/navy-back.jpg"
+          "alt": "เสื้อคอกลม C4C 2026 สีกรม ด้านหลัง",
+          "url": "/c4c/products/2026/c4c-2026-navy-back.webp"
+        },
+        {
+          "alt": "นายแบบสวมเสื้อ C4C 2026 สีกรม",
+          "url": "/c4c/products/2026/c4c-2026-navy-model.webp"
         }
       ],
       "visible": true,
@@ -72,20 +87,27 @@
       "featured": false,
       "available": true,
       "sideImage": {
-        "alt": "นายแบบสวมเสื้อ C4C สีกรมท่า — ภาพด้านข้าง",
-        "url": "/c4c/products/c4c-tee-side-navy.webp"
+        "alt": "นายแบบสวมเสื้อ C4C 2026 สีกรม",
+        "url": "/c4c/products/2026/c4c-2026-navy-model.webp"
       },
       "sizeSetId": "c4c-crewneck",
       "frameImage": {
-        "alt": "เสื้อ C4C สีกรมท่า ด้านหน้า",
-        "url": "/c4c/navy.png"
+        "alt": "เสื้อคอกลม C4C 2026 สีกรม ด้านหน้า",
+        "url": "/c4c/products/2026/c4c-2026-navy-front.webp"
+      },
+      "addon": {
+        "enabled": true,
+        "name": "ริสแบนด์ C4C 2026",
+        "price": 30,
+        "image": "/c4c/addons/c4c-code-bracelet.webp",
+        "imageAlt": "ริสแบนด์ C4C 2026"
       }
     },
     {
       "sku": "C4C-TEE-YLW",
-      "name": "เสื้อยืด C4C Club — สีเหลือง",
+      "name": "เสื้อคอกลม C4C 2026 — สีเหลือง",
       "color": "เหลือง",
-      "price": 25,
+      "price": 199,
       "sizes": [
         "S",
         "M",
@@ -99,12 +121,16 @@
       "handle": "commerce-champion-tee",
       "images": [
         {
-          "alt": "เสื้อ C4C สีเหลือง ด้านหน้า",
-          "url": "/c4c/yellow.png"
+          "alt": "เสื้อคอกลม C4C 2026 สีเหลือง ด้านหน้า",
+          "url": "/c4c/products/2026/c4c-2026-yellow-front.webp"
         },
         {
-          "alt": "เสื้อ C4C สีเหลือง ด้านหลัง",
-          "url": "/c4c/gallery/yellow-back.jpg"
+          "alt": "เสื้อคอกลม C4C 2026 สีเหลือง ด้านหลัง",
+          "url": "/c4c/products/2026/c4c-2026-yellow-back.webp"
+        },
+        {
+          "alt": "นายแบบสวมเสื้อ C4C 2026 สีเหลือง",
+          "url": "/c4c/products/2026/c4c-2026-yellow-model.webp"
         }
       ],
       "visible": true,
@@ -112,20 +138,27 @@
       "featured": false,
       "available": true,
       "sideImage": {
-        "alt": "นายแบบสวมเสื้อ C4C สีเหลือง — ภาพด้านข้าง",
-        "url": "/c4c/products/c4c-tee-side-yellow.webp"
+        "alt": "นายแบบสวมเสื้อ C4C 2026 สีเหลือง",
+        "url": "/c4c/products/2026/c4c-2026-yellow-model.webp"
       },
       "sizeSetId": "c4c-crewneck",
       "frameImage": {
-        "alt": "เสื้อ C4C สีเหลือง ด้านหน้า",
-        "url": "/c4c/yellow.png"
+        "alt": "เสื้อคอกลม C4C 2026 สีเหลือง ด้านหน้า",
+        "url": "/c4c/products/2026/c4c-2026-yellow-front.webp"
+      },
+      "addon": {
+        "enabled": true,
+        "name": "ริสแบนด์ C4C 2026",
+        "price": 30,
+        "image": "/c4c/addons/c4c-code-bracelet.webp",
+        "imageAlt": "ริสแบนด์ C4C 2026"
       }
     },
     {
       "sku": "C4C-TEE-BLK",
-      "name": "เสื้อยืด C4C Club — สีดำ",
+      "name": "เสื้อคอกลม C4C 2026 — สีดำ",
       "color": "ดำ",
-      "price": 45,
+      "price": 199,
       "sizes": [
         "S",
         "M",
@@ -139,12 +172,16 @@
       "handle": "the-mvp-crew",
       "images": [
         {
-          "alt": "เสื้อ C4C สีดำ ด้านหน้า",
-          "url": "/c4c/black.png"
+          "alt": "เสื้อคอกลม C4C 2026 สีดำ ด้านหน้า",
+          "url": "/c4c/products/2026/c4c-2026-black-front.webp"
         },
         {
-          "alt": "เสื้อ C4C สีดำ ด้านหลัง",
-          "url": "/c4c/gallery/black-back.jpg"
+          "alt": "เสื้อคอกลม C4C 2026 สีดำ ด้านหลัง",
+          "url": "/c4c/products/2026/c4c-2026-black-back.webp"
+        },
+        {
+          "alt": "นายแบบสวมเสื้อ C4C 2026 สีดำ",
+          "url": "/c4c/products/2026/c4c-2026-black-model.webp"
         }
       ],
       "visible": true,
@@ -152,20 +189,27 @@
       "featured": false,
       "available": true,
       "sideImage": {
-        "alt": "เสื้อยืด C4C Club — สีดำ",
-        "url": "/c4c/products/c4c-tee-side-black.webp"
+        "alt": "นายแบบสวมเสื้อ C4C 2026 สีดำ",
+        "url": "/c4c/products/2026/c4c-2026-black-model.webp"
       },
       "sizeSetId": "c4c-crewneck",
       "frameImage": {
-        "alt": "เสื้อยืด C4C Club — สีดำ",
-        "url": "/c4c/black.png"
+        "alt": "เสื้อคอกลม C4C 2026 สีดำ ด้านหน้า",
+        "url": "/c4c/products/2026/c4c-2026-black-front.webp"
+      },
+      "addon": {
+        "enabled": true,
+        "name": "ริสแบนด์ C4C 2026",
+        "price": 30,
+        "image": "/c4c/addons/c4c-code-bracelet.webp",
+        "imageAlt": "ริสแบนด์ C4C 2026"
       }
     },
     {
       "sku": "C4C-TEE-WHT",
-      "name": "เสื้อยืด C4C Club — สีขาว",
+      "name": "เสื้อคอกลม C4C 2026 — สีขาว",
       "color": "ขาว",
-      "price": 50,
+      "price": 199,
       "sizes": [
         "S",
         "M",
@@ -179,12 +223,16 @@
       "handle": "sprint-quarter-zip",
       "images": [
         {
-          "alt": "เสื้อ C4C สีขาว ด้านหน้า",
-          "url": "/c4c/white.png"
+          "alt": "เสื้อคอกลม C4C 2026 สีขาว ด้านหน้า",
+          "url": "/c4c/products/2026/c4c-2026-white-front.webp"
         },
         {
-          "alt": "เสื้อ C4C สีขาว ด้านหลัง",
-          "url": "/c4c/gallery/white-back.jpg"
+          "alt": "เสื้อคอกลม C4C 2026 สีขาว ด้านหลัง",
+          "url": "/c4c/products/2026/c4c-2026-white-back.webp"
+        },
+        {
+          "alt": "นายแบบสวมเสื้อ C4C 2026 สีขาว",
+          "url": "/c4c/products/2026/c4c-2026-white-model.webp"
         }
       ],
       "visible": true,
@@ -192,20 +240,27 @@
       "featured": false,
       "available": true,
       "sideImage": {
-        "alt": "เสื้อยืด C4C Club — สีขาว",
-        "url": "/c4c/products/c4c-tee-side-white.webp"
+        "alt": "นายแบบสวมเสื้อ C4C 2026 สีขาว",
+        "url": "/c4c/products/2026/c4c-2026-white-model.webp"
       },
       "sizeSetId": "c4c-crewneck",
       "frameImage": {
-        "alt": "เสื้อยืด C4C Club — สีขาว",
-        "url": "/c4c/white.png"
+        "alt": "เสื้อคอกลม C4C 2026 สีขาว ด้านหน้า",
+        "url": "/c4c/products/2026/c4c-2026-white-front.webp"
+      },
+      "addon": {
+        "enabled": true,
+        "name": "ริสแบนด์ C4C 2026",
+        "price": 30,
+        "image": "/c4c/addons/c4c-code-bracelet.webp",
+        "imageAlt": "ริสแบนด์ C4C 2026"
       }
     },
     {
       "sku": "C4C-TEE-BRG",
-      "name": "เสื้อยืด C4C Club — สีเลือดหมู",
+      "name": "เสื้อคอกลม C4C 2026 — สีเลือดหมู",
       "color": "เลือดหมู",
-      "price": 30,
+      "price": 199,
       "sizes": [
         "S",
         "M",
@@ -219,12 +274,16 @@
       "handle": "velocity-long-sleeve-tee",
       "images": [
         {
-          "alt": "เสื้อ C4C สีเลือดหมู ด้านหน้า",
-          "url": "/c4c/burgundy.png"
+          "alt": "เสื้อคอกลม C4C 2026 สีเลือดหมู ด้านหน้า",
+          "url": "/c4c/products/2026/c4c-2026-maroon-front.webp"
         },
         {
-          "alt": "เสื้อ C4C สีเลือดหมู ด้านหลัง",
-          "url": "/c4c/gallery/burgundy-back.jpg"
+          "alt": "เสื้อคอกลม C4C 2026 สีเลือดหมู ด้านหลัง",
+          "url": "/c4c/products/2026/c4c-2026-maroon-back.webp"
+        },
+        {
+          "alt": "นายแบบสวมเสื้อ C4C 2026 สีเลือดหมู",
+          "url": "/c4c/products/2026/c4c-2026-maroon-model.webp"
         }
       ],
       "visible": true,
@@ -232,20 +291,27 @@
       "featured": false,
       "available": true,
       "sideImage": {
-        "alt": "เสื้อยืด C4C Club — สีเลือดหมู",
-        "url": "/c4c/products/c4c-tee-side-burgundy.webp"
+        "alt": "นายแบบสวมเสื้อ C4C 2026 สีเลือดหมู",
+        "url": "/c4c/products/2026/c4c-2026-maroon-model.webp"
       },
       "sizeSetId": "c4c-crewneck",
       "frameImage": {
-        "alt": "เสื้อยืด C4C Club — สีเลือดหมู",
-        "url": "/c4c/burgundy.png"
+        "alt": "เสื้อคอกลม C4C 2026 สีเลือดหมู ด้านหน้า",
+        "url": "/c4c/products/2026/c4c-2026-maroon-front.webp"
+      },
+      "addon": {
+        "enabled": true,
+        "name": "ริสแบนด์ C4C 2026",
+        "price": 30,
+        "image": "/c4c/addons/c4c-code-bracelet.webp",
+        "imageAlt": "ริสแบนด์ C4C 2026"
       }
     }
   ],
   "sizeSets": [
     {
       "id": "c4c-crewneck",
-      "name": "เสื้อคอกลม C4C",
+      "name": "เสื้อคอกลม C4C 2026",
       "rows": [
         {
           "size": "S",

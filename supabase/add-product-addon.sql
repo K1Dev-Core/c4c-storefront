@@ -1,8 +1,20 @@
--- Run once in Supabase SQL Editor to enable configurable product add-ons.
--- This additive migration preserves existing product rows and updates the catalog RPC.
--- Run this file by itself and select all of its contents; do not run schema.sql for this change.
+-- Compatibility entry point: install add-on and size price support together.
+-- For the current C4C 2026 catalog, use update-c4c-2026-products.sql instead.
+-- This migration is safe to run alone after schema.sql.
 
-alter table public.products add column if not exists addon jsonb not null default '{}'::jsonb check (jsonb_typeof(addon) = 'object');
+alter table public.products
+  add column if not exists addon jsonb not null default '{}'::jsonb check (jsonb_typeof(addon) = 'object');
+
+-- Run once in Supabase SQL Editor to enable configurable size-based price adjustments.
+-- This is additive and preserves existing catalog rows.
+
+alter table public.product_size_set_rows
+  add column if not exists price_adjustment numeric(12,2) not null default 0 check (price_adjustment >= 0);
+
+-- C4C crewneck sizes 2XL and above cost an additional ฿30.
+update public.product_size_set_rows
+set price_adjustment = 30
+where size_set_id = 'c4c-crewneck' and upper(size) in ('2XL', '3XL', '4XL', '5XL');
 
 create or replace function public.replace_product_catalog(p_config jsonb)
 returns jsonb
@@ -33,18 +45,19 @@ begin
     (entry.ordinality - 1)::integer
   from jsonb_array_elements(coalesce(p_config->'sizeSets', '[]'::jsonb)) with ordinality as entry(item, ordinality);
 
-  insert into public.product_size_set_rows (size_set_id, size, chest, length, sort_order)
+  insert into public.product_size_set_rows (size_set_id, size, chest, length, price_adjustment, sort_order)
   select
     set_item->>'id',
     row_item->>'size',
     coalesce(row_item->>'chest', ''),
     coalesce(row_item->>'length', ''),
+    coalesce(nullif(row_item->>'priceAdjustment', '')::numeric, 0),
     (row_entry.ordinality - 1)::integer
   from jsonb_array_elements(coalesce(p_config->'sizeSets', '[]'::jsonb)) as sets(set_item)
   cross join lateral jsonb_array_elements(coalesce(sets.set_item->'rows', '[]'::jsonb)) with ordinality as row_entry(row_item, ordinality);
 
   insert into public.products
-    ("handle", name, sku, color, price, currency, available, visible, featured, images, frame_image, side_image, sizes, size_set_id, addon, sort_order)
+    (handle, name, sku, color, price, currency, available, visible, featured, images, frame_image, side_image, sizes, size_set_id, addon, sort_order)
   select
     item->>'handle',
     coalesce(item->>'name', ''),
