@@ -188,13 +188,46 @@ async function hasAdminAccess(request, response) {
   return (await currentAuthUser(request, response))?.role === "admin";
 }
 
+const AUTH_NEXT_COOKIE = "c4c_auth_next";
+
+function isGoogleAuthenticatedUser(user) {
+  return Boolean(user && user.sub && user.sub !== "local-development");
+}
+
+function sanitizeNextPath(value, fallback = "/account") {
+  const raw = String(value || "").trim();
+  if (!raw || !raw.startsWith("/") || raw.startsWith("//") || /[\x00-\x1f\x7f\\]/.test(raw)) return fallback;
+  try {
+    const parsed = new URL(raw, "http://c4c.local");
+    if (parsed.origin !== "http://c4c.local" || !parsed.pathname.startsWith("/") || parsed.pathname.startsWith("//")) return fallback;
+    const decodedPathname = decodeURIComponent(parsed.pathname);
+    if (!decodedPathname.startsWith("/") || decodedPathname.startsWith("//") || decodedPathname.includes("\\")) return fallback;
+    if (parsed.pathname === "/auth/google" || parsed.pathname === "/auth/callback" || parsed.pathname.startsWith("/api/")) return fallback;
+    return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+  } catch {
+    return fallback;
+  }
+}
+
+function setAuthNextCookie(response, nextPath) {
+  appendSetCookie(response, serializeCookie(AUTH_NEXT_COOKIE, nextPath, { path: "/", maxAge: 600, httpOnly: true, sameSite: "lax", secure: isProduction }));
+}
+
+function clearAuthNextCookie(response) {
+  appendSetCookie(response, serializeCookie(AUTH_NEXT_COOKIE, "", { path: "/", maxAge: 0, httpOnly: true, sameSite: "lax", secure: isProduction }));
+}
+
+function readAuthNextCookie(request) {
+  return parseCookies(request).find((cookie) => cookie.name === AUTH_NEXT_COOKIE)?.value || "";
+}
+
 function sendHtml(response, status, html) {
   response.writeHead(status, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store, max-age=0", "content-length": Buffer.byteLength(html) });
   response.end(html);
 }
 
 function authErrorPage(message, status = 400) {
-  return `<!doctype html><html lang="th"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>เข้าสู่ระบบไม่สำเร็จ | C4C Store</title><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#090909;color:#f2f0e8;font:16px/1.6 system-ui,sans-serif"><main style="max-width:520px;padding:32px;text-align:center"><h1>เข้าสู่ระบบไม่สำเร็จ</h1><p>${String(message).replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character])}</p><a style="color:#fc44a1" href="/account">กลับไปหน้าบัญชี</a></main></body></html>`;
+  return `<!doctype html><html lang="th"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>เข้าสู่ระบบไม่สำเร็จ | C4C Store</title><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#090909;color:#f2f0e8;font:16px/1.6 system-ui,sans-serif"><main style="max-width:520px;padding:32px;text-align:center"><h1>เข้าสู่ระบบไม่สำเร็จ</h1><p>${String(message).replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character])}</p><p style="display:flex;gap:16px;justify-content:center;flex-wrap:wrap"><a style="color:#fc44a1" href="/account">กลับไปหน้าบัญชี</a><a style="color:#f2f0e8" href="/">กลับหน้าหลัก</a></p></main></body></html>`;
 }
 
 function useOptimizedProductImages(config) {
@@ -622,6 +655,23 @@ async function handleRequest(request, response) {
   }
 
   if (url.pathname === "/account" && request.method === "GET") {
+    const requestedNext = url.searchParams.has("next") ? sanitizeNextPath(url.searchParams.get("next"), "") : "";
+    if (requestedNext && requestedNext !== "/account") {
+      try {
+        const user = await currentAuthUser(request, response);
+        if (isGoogleAuthenticatedUser(user)) {
+          clearAuthNextCookie(response);
+          response.writeHead(302, { location: requestedNext, "cache-control": "private, no-store, max-age=0" });
+          response.end();
+          return;
+        }
+      } catch {
+        // Proceed to render the account login page if session lookup fails.
+      }
+      setAuthNextCookie(response, requestedNext);
+    } else {
+      clearAuthNextCookie(response);
+    }
     sendHtml(response, 200, await readFile(resolve(publicRoot, "account.html"), "utf8"));
     return;
   }
@@ -688,6 +738,11 @@ async function handleRequest(request, response) {
   if (url.pathname === "/auth/google" && request.method === "GET") {
     if (!authConfigured()) { sendHtml(response, 503, authErrorPage("ยังไม่ได้ตั้งค่า Supabase Auth บนเซิร์ฟเวอร์", 503)); return; }
     try {
+      const nextFromQuery = url.searchParams.has("next") ? sanitizeNextPath(url.searchParams.get("next"), "/account") : "";
+      const nextFromCookie = sanitizeNextPath(readAuthNextCookie(request), "/account");
+      const nextTarget = nextFromQuery || nextFromCookie || "/account";
+      if (nextTarget && nextTarget !== "/account") setAuthNextCookie(response, nextTarget);
+      else clearAuthNextCookie(response);
       const supabase = createRequestSupabase(request, response);
       const { data, error } = await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo: authCallbackUrl, queryParams: { prompt: "select_account" } } });
       if (error || !data.url) throw error || new Error("Supabase ไม่สามารถเริ่ม Google login ได้");
@@ -727,7 +782,9 @@ async function handleRequest(request, response) {
         last_sign_in_at: now,
       }, { onConflict: "user_id" });
       if (saveRoleError) throw saveRoleError;
-      response.writeHead(302, { location: "/account", "cache-control": "private, no-store, max-age=0" });
+      const redirectLocation = sanitizeNextPath(url.searchParams.get("next") || readAuthNextCookie(request), "/account");
+      clearAuthNextCookie(response);
+      response.writeHead(302, { location: redirectLocation, "cache-control": "private, no-store, max-age=0" });
       response.end();
     } catch (error) {
       console.error("Supabase OAuth callback failed:", error);
@@ -803,6 +860,12 @@ async function handleRequest(request, response) {
 
   if (url.pathname === "/api/orders" && request.method === "POST") {
     try {
+      let authUser = null;
+      try { authUser = await currentAuthUser(request, response); } catch { authUser = null; }
+      if (!isGoogleAuthenticatedUser(authUser)) {
+        sendJson(response, 401, { error: "กรุณาเข้าสู่ระบบด้วย Google ก่อนดำเนินการชำระเงิน", loginUrl: "/account?next=/checkout" });
+        return;
+      }
       const payload = await readJsonBody(request, 9 * 1024 * 1024);
       const customerName = String(payload.customerName || "").trim().slice(0, 160);
       const customerEmail = String(payload.customerEmail || "").trim().toLowerCase().slice(0, 254);
@@ -850,8 +913,7 @@ async function handleRequest(request, response) {
           await writeFile(resolve(paymentSlipsPath, paymentSlipPath), slipData, { flag: "wx" });
         }
       }
-      let customerId = null;
-      try { const user = await currentAuthUser(request, response); if (user?.sub && user.sub !== "local-development") customerId = user.sub; } catch { /* allow guest checkout */ }
+      const customerId = authUser.sub;
       const order = { id: randomUUID(), order_number: orderNumber(), customer_id: customerId, customer_name: customerName, customer_email: customerEmail, phone, shipping_address: shippingAddress, fulfillment_method: fulfillmentMethod, shipping_fee: shippingFee, additional_contact: String(payload.additionalContact || "").trim().slice(0, 180), payment_slip_path: paymentSlipPath, items: orderItems, total, currency: config.currency || "THB", status: "pending", tracking_number: "", admin_note: "", created_at: new Date().toISOString() };
       if (supabaseConfigured()) {
         const { error } = await getServiceClient().from("orders").insert(order);
@@ -1003,9 +1065,19 @@ async function handleRequest(request, response) {
   }
 
   try {
-    if (url.pathname === "/checkout" && request.method === "GET") {
+    if ((url.pathname === "/checkout" || url.pathname === "/checkout.html") && ["GET", "HEAD"].includes(request.method || "GET")) {
+      let authUser = null;
+      try { authUser = await currentAuthUser(request, response); } catch { authUser = null; }
+      const nextTarget = sanitizeNextPath(url.search ? `/checkout${url.search}` : "/checkout", "/checkout");
+      if (!isGoogleAuthenticatedUser(authUser)) {
+        setAuthNextCookie(response, nextTarget);
+        const loginLocation = nextTarget === "/checkout" ? "/account?next=/checkout" : `/account?next=${encodeURIComponent(nextTarget)}`;
+        response.writeHead(302, { location: loginLocation, "cache-control": "private, no-store, max-age=0" });
+        response.end();
+        return;
+      }
       const html = await readFile(resolve(publicRoot, "checkout.html"));
-      response.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "content-length": html.length });
+      response.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "private, no-store, max-age=0", "content-length": html.length });
       response.end(request.method === "HEAD" ? undefined : html); return;
     }
     if (url.pathname.startsWith("/c4c/")) {

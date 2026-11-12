@@ -12,6 +12,27 @@
   };
 
   const card = (href, icon, title, meta = "") => `<a class="action-card" href="${href}">${icons[icon]}<span class="action-divider" aria-hidden="true"></span><span class="action-label">${title}${meta ? `<small class="action-meta">${meta}</small>` : ""}</span>${icons.arrow}</a>`;
+  const homeButton = `<a class="button button-secondary" href="/"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>กลับหน้าหลัก</a>`;
+
+  function sanitizeNextPath(value, fallback = "") {
+    const raw = String(value || "").trim();
+    if (!raw || !raw.startsWith("/") || raw.startsWith("//") || /[\x00-\x1f\x7f\\]/.test(raw)) return fallback;
+    try {
+      const parsed = new URL(raw, window.location.origin);
+      if (parsed.origin !== window.location.origin || !parsed.pathname.startsWith("/") || parsed.pathname.startsWith("//")) return fallback;
+      const decodedPathname = decodeURIComponent(parsed.pathname);
+      if (!decodedPathname.startsWith("/") || decodedPathname.startsWith("//") || decodedPathname.includes("\\")) return fallback;
+      if (parsed.pathname === "/auth/google" || parsed.pathname === "/auth/callback" || parsed.pathname.startsWith("/api/")) return fallback;
+      return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+    } catch {
+      return fallback;
+    }
+  }
+
+  const nextPath = sanitizeNextPath(new URLSearchParams(window.location.search).get("next"), "");
+  const googleAuthHref = nextPath
+    ? (nextPath === "/checkout" ? "/auth/google?next=/checkout" : `/auth/google?next=${encodeURIComponent(nextPath)}`)
+    : "/auth/google";
 
   async function load() {
     try {
@@ -25,11 +46,20 @@
       }
       if (!response.ok) throw new Error("เซิร์ฟเวอร์ตรวจสอบบัญชีไม่สำเร็จ");
       const result = await response.json();
-      if (!result.authenticated) {
+      const isGoogleUser = Boolean(result.authenticated && result.user?.sub && result.user.sub !== "local-development");
+      if (!result.authenticated || (nextPath && !isGoogleUser)) {
+        const loginCopy = nextPath.startsWith("/checkout")
+          ? "กรุณาเข้าสู่ระบบด้วย Google ก่อนดำเนินการชำระเงิน"
+          : "เข้าสู่ระบบด้วย Google เพื่อดูบัญชีของคุณ";
         const loginAction = result.authConfigured
-          ? `<a class="button" href="/auth/google"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 48 48"><path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11a9.4 9.4 0 0 1-4.1 6.2v5.1h6.6c3.9-3.6 6.1-8.9 6.1-15Z"/><path fill="#34A853" d="M24 44c5.5 0 10.1-1.8 13.5-4.8l-6.6-5.1c-1.8 1.2-4.1 2-6.9 2-5.3 0-9.8-3.6-11.4-8.4H5.8V33A20 20 0 0 0 24 44Z"/><path fill="#FBBC05" d="M12.6 27.7a12 12 0 0 1 0-7.4v-5.3H5.8a20 20 0 0 0 0 18Z"/><path fill="#EA4335" d="M24 12c3 0 5.6 1 7.7 3.1l5.8-5.8C34 6 29.5 4 24 4A20 20 0 0 0 5.8 15l6.8 5.3C14.2 15.6 18.7 12 24 12Z"/></svg>เข้าสู่ระบบด้วย Google</a>`
+          ? `<a class="button" href="${esc(googleAuthHref)}"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 48 48"><path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11a9.4 9.4 0 0 1-4.1 6.2v5.1h6.6c3.9-3.6 6.1-8.9 6.1-15Z"/><path fill="#34A853" d="M24 44c5.5 0 10.1-1.8 13.5-4.8l-6.6-5.1c-1.8 1.2-4.1 2-6.9 2-5.3 0-9.8-3.6-11.4-8.4H5.8V33A20 20 0 0 0 24 44Z"/><path fill="#FBBC05" d="M12.6 27.7a12 12 0 0 1 0-7.4v-5.3H5.8a20 20 0 0 0 0 18Z"/><path fill="#EA4335" d="M24 12c3 0 5.6 1 7.7 3.1l5.8-5.8C34 6 29.5 4 24 4A20 20 0 0 0 5.8 15l6.8 5.3C14.2 15.6 18.7 12 24 12Z"/></svg>เข้าสู่ระบบด้วย Google</a>`
           : `<button class="button" type="button" disabled>เข้าสู่ระบบด้วย Google</button>`;
-        content.innerHTML = `<section class="login-card"><h2>บัญชีผู้ใช้</h2><p>เข้าสู่ระบบด้วย Google เพื่อดูบัญชีของคุณ</p>${loginAction}${result.authConfigured ? "" : `<div class="notice">ตั้งค่า Supabase URL, publishable key, secret key และเปิด Google provider ใน Supabase ก่อนล็อกอิน</div>`}<p class="status-center" id="account-status" role="status"></p></section>`;
+        content.innerHTML = `<section class="login-card"><h2>บัญชีผู้ใช้</h2><p>${loginCopy}</p>${loginAction}${homeButton}${result.authConfigured ? "" : `<div class="notice">ตั้งค่า Supabase URL, publishable key, secret key และเปิด Google provider ใน Supabase ก่อนล็อกอิน</div>`}<p class="status-center" id="account-status" role="status"></p></section>`;
+        return;
+      }
+
+      if (nextPath && nextPath !== "/account") {
+        window.location.replace(nextPath);
         return;
       }
 
@@ -76,7 +106,7 @@
       const message = error?.name === "AbortError"
         ? "การเชื่อมต่อใช้เวลานานกว่าปกติ ลองตรวจสอบเซิร์ฟเวอร์แล้วลองอีกครั้ง"
         : "โหลดข้อมูลบัญชีไม่สำเร็จ ลองอีกครั้งได้เลย";
-      content.innerHTML = `<section class="login-card"><h2>บัญชีผู้ใช้</h2><p role="alert">${message}</p><button id="retry-account" class="button" type="button">ลองอีกครั้ง</button></section>`;
+      content.innerHTML = `<section class="login-card"><h2>บัญชีผู้ใช้</h2><p role="alert">${message}</p><button id="retry-account" class="button" type="button">ลองอีกครั้ง</button>${homeButton}</section>`;
       document.getElementById("retry-account").addEventListener("click", load, { once: true });
     }
   }

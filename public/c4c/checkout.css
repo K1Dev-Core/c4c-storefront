@@ -177,9 +177,24 @@
 .copy-account-button{flex:0 0 auto;min-height:32px;padding:4px 10px;border:1px solid var(--pink);background:transparent;color:var(--pink);font-size:12px;font-weight:700;cursor:pointer}
 .copy-account-button:hover,.copy-account-button.copied{background:var(--pink);color:#09090b}
 @media(max-width:520px){.account-number-value{gap:6px}.copy-account-button{min-height:28px;padding:3px 8px;font-size:11px}}
-.checkout-step-actions,.slip-actions,.recipient-form .actions{display:flex;flex-direction:row;align-items:stretch;gap:10px}
-.checkout-step-actions{width:100%}
+.button{display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;text-align:center;line-height:1.25;white-space:nowrap;box-sizing:border-box}
+.wide,.recipient-form .actions{grid-column:1/-1}
+.slip-actions{grid-area:actions;width:100%}
+.checkout-step-actions,.slip-actions,.recipient-form .actions{position:relative;z-index:2;display:flex;flex-direction:row;align-items:stretch;justify-content:space-between;gap:12px;width:100%;max-width:100%;margin-top:14px;box-sizing:border-box}
 .checkout-grid{grid-template-columns:minmax(0,1fr)}
-.checkout-step-actions>.button:first-child,.slip-actions>.button:first-child,.recipient-form .actions>.button:first-child{flex:0 0 auto;min-width:96px}
+.checkout-step-actions>.button:first-child,.slip-actions>.button:first-child,.recipient-form .actions>.button:first-child{flex:0 0 auto;width:auto;min-width:116px;border-color:#c8c6c0;background:#141418;color:var(--paper)}
+.checkout-step-actions>.button:first-child:hover,.slip-actions>.button:first-child:hover,.recipient-form .actions>.button:first-child:hover{border-color:var(--pink);color:var(--pink)}
 .checkout-step-actions>.button.primary,.slip-actions>.button.primary,.recipient-form .actions>.button.primary{flex:1 1 0;min-width:0;width:auto}
-@media(max-width:520px){.checkout-step-actions,.slip-actions,.recipient-form .actions{flex-direction:row;gap:8px}.checkout-step-actions>.button:first-child,.slip-actions>.button:first-child,.recipient-form .actions>.button:first-child{min-width:88px}.checkout-step-actions .button,.slip-actions .button,.recipient-form .actions .button{min-height:46px;padding:8px 14px}}
+@media(max-width:800px){
+  .slip-step-layout{grid-template-columns:minmax(0,1fr);grid-template-areas:"account" "slip" "summary" "actions"}
+  .slip-actions{grid-area:actions;grid-column:1/-1}
+}
+@media(max-width:640px){
+  .checkout-shell{padding-bottom:max(28px,calc(18px + env(safe-area-inset-bottom,0px)))}
+  .checkout-step-actions,.slip-actions,.recipient-form .actions{display:grid;grid-template-columns:minmax(108px,.42fr) minmax(0,1fr);align-items:stretch;gap:10px;width:100%;max-width:100%;margin-top:14px;padding-top:4px}
+  .checkout-step-actions>.button,.checkout-step-actions>.button:first-child,.checkout-step-actions>.button.primary,.slip-actions>.button,.slip-actions>.button:first-child,.slip-actions>.button.primary,.recipient-form .actions>.button,.recipient-form .actions>.button:first-child,.recipient-form .actions>.button.primary{width:100%;min-width:0;max-width:100%;min-height:50px;padding:10px 14px;font-size:15px}
+}
+@media(max-width:380px){
+  .checkout-step-actions,.slip-actions,.recipient-form .actions{grid-template-columns:minmax(96px,.4fr) minmax(0,1fr);gap:8px}
+  .checkout-step-actions>.button,.checkout-step-actions>.button:first-child,.checkout-step-actions>.button.primary,.slip-actions>.button,.slip-actions>.button:first-child,.slip-actions>.button.primary,.recipient-form .actions>.button,.recipient-form .actions>.button:first-child,.recipient-form .actions>.button.primary{min-height:48px;padding:10px 10px;font-size:14px}
+}

@@ -240,6 +240,10 @@
       };
       const response = await fetch("/api/orders", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
       const result = await response.json();
+      if (response.status === 401) {
+        window.location.replace("/account?next=/checkout");
+        return;
+      }
       if (!response.ok) throw new Error(result.error || "บันทึกคำสั่งซื้อไม่สำเร็จ");
       localStorage.removeItem(CART_KEY);
       renderSuccess(result.order);
@@ -263,7 +267,17 @@
 
   async function start() {
     try {
-      const [catalogResponse, settingsResponse] = await Promise.all([fetch("/api/products"), fetch("/api/storefront")]);
+      const [sessionResponse, catalogResponse, settingsResponse] = await Promise.all([
+        fetch("/api/auth/session", { cache: "no-store", credentials: "same-origin" }),
+        fetch("/api/products"),
+        fetch("/api/storefront"),
+      ]);
+      if (!sessionResponse.ok) throw new Error("ตรวจสอบการเข้าสู่ระบบไม่สำเร็จ");
+      const sessionData = await sessionResponse.json();
+      if (!sessionData.authenticated || !sessionData.user?.sub || sessionData.user.sub === "local-development") {
+        window.location.replace("/account?next=/checkout");
+        return;
+      }
       if (!catalogResponse.ok || !settingsResponse.ok) throw new Error("โหลดข้อมูลสินค้าไม่สำเร็จ");
       const catalogData = await catalogResponse.json();
       const settingsData = await settingsResponse.json();
