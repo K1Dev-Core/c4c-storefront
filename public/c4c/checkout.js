@@ -36,7 +36,7 @@
     return cleanItems().map((item) => { const { product, size, quantity } = item; return `
       <article class="line-item">
         <img src="${esc(productImage(product))}" alt="${esc(product.name)}">
-        <div><strong>${esc(product.name)}</strong><small>ไซซ์ ${esc(size)} × ${Number(quantity)}${item.addon && product.addon?.enabled ? ` · ${esc(product.addon.name || "กำไล C4C")}` : ""}</small></div>
+        <div><strong>${esc(product.name)}</strong><small>ไซซ์ ${esc(size)} × ${Number(quantity)}${item.addon && product.addon?.enabled ? ` · ${esc(product.addon.name || "ริสแบนด์ C4C")}` : ""}</small></div>
         <b>${money(itemUnitPrice(item) * Number(quantity), product.currency || "THB")}</b>
       </article>`; }).join("");
   }

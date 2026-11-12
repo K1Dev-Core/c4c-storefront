@@ -341,7 +341,7 @@ function validateProductConfig(data) {
       sideImage: configurableImage(product.sideImage, images[0], "Side image"),
       sizes: sizeSet ? [...new Set(sizeSet.rows.map((row) => row.size))].slice(0, 20) : [...new Set((Array.isArray(product.sizes) ? product.sizes : []).map((size) => String(size).trim()).filter(Boolean))].slice(0, 20),
       sizeSetId,
-      addon: { enabled: Boolean(addonInput.enabled), name: String(addonInput.name || "กำไล C4C").trim().slice(0, 100), price: addonPrice, image: addonImage, imageAlt: String(addonInput.imageAlt || "กำไล C4C ลายวิทยาการคอมพิวเตอร์").trim().slice(0, 180) },
+      addon: { enabled: Boolean(addonInput.enabled), name: String(addonInput.name || "ริสแบนด์ C4C").trim().slice(0, 100), price: addonPrice, image: addonImage, imageAlt: String(addonInput.imageAlt || "ริสแบนด์ C4C ลายวิทยาการคอมพิวเตอร์").trim().slice(0, 180) },
       images,
     };
   });
@@ -814,7 +814,7 @@ async function handleRequest(request, response) {
         if (!product || !product.sizes.includes(item.size) || !Number.isInteger(quantity) || quantity < 1 || quantity > 99) throw new Error("มีสินค้าในตะกร้าที่ไม่พร้อมขาย กรุณาตรวจรายการอีกครั้ง");
         const addon = Boolean(item.addon) && Boolean(product.addon?.enabled);
         const addonPrice = addon ? Number(product.addon.price || 0) : 0;
-        return { handle: product.handle, name: product.name, sku: product.sku, size: item.size, quantity, price: Number(product.price) + addonPrice, addon: addon ? { name: product.addon.name || "กำไล C4C", price: addonPrice, image: product.addon.image } : null, image: product.images[0]?.url || "" };
+        return { handle: product.handle, name: product.name, sku: product.sku, size: item.size, quantity, price: Number(product.price) + addonPrice, addon: addon ? { name: product.addon.name || "ริสแบนด์ C4C", price: addonPrice, image: product.addon.image } : null, image: product.images[0]?.url || "" };
       });
       const total = orderItems.reduce((sum, item) => sum + item.price * item.quantity, 0) + shippingFee;
       let paymentSlipPath = "";
