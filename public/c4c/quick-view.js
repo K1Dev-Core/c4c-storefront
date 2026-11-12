@@ -227,10 +227,10 @@
         <div class="c4c-qv-thumbnails">${galleryThumbs}</div>
         <div class="c4c-qv-track">${gallerySlides}</div>
         <button class="c4c-qv-nav c4c-qv-prev" type="button" aria-label="ดูภาพก่อนหน้า">‹</button><button class="c4c-qv-nav c4c-qv-next" type="button" aria-label="ดูภาพถัดไป">›</button>
-        <div class="c4c-qv-count" aria-live="polite">1 / ${galleryImages.length} · ภาพที่ 1</div>
+        <div class="c4c-qv-count" aria-live="polite">1 / ${galleryImages.length}</div>
       </div>
       <div class="c4c-qv-info"><div class="c4c-qv-product-head"><h2 class="c4c-qv-title">${escapeHtml(product.name)}</h2><p class="c4c-qv-price" data-unit-price>${formatMoney(product.price, product.currency)}</p>${productDescription ? `<p class="c4c-qv-description">${productDescription}</p>` : ""}</div>
-        <div><div class="c4c-qv-option-head"><span class="c4c-qv-label">ขนาด</span></div><div class="c4c-qv-sizes" role="group" aria-label="เลือกไซซ์สินค้า">${productSizes.map((size, index) => { const adjustment = Number(measurementsFor(size)?.priceAdjustment || 0); return `<button class="c4c-qv-size" type="button" aria-pressed="${index === 0}" data-size="${escapeHtml(size)}">${escapeHtml(size)}${adjustment ? `<small>+${formatMoney(adjustment, product.currency)}</small>` : ""}</button>`; }).join("")}</div>${measurementMarkup}
+        <div><div class="c4c-qv-option-head"><span class="c4c-qv-label">ขนาด</span></div><div class="c4c-qv-sizes" role="group" aria-label="เลือกไซซ์สินค้า">${productSizes.map((size, index) => { const adjustment = Number(measurementsFor(size)?.priceAdjustment || 0); return `<button class="c4c-qv-size" type="button" aria-pressed="${index === 0}" data-size="${escapeHtml(size)}">${escapeHtml(size)}${adjustment ? `<small>+${adjustment}</small>` : ""}</button>`; }).join("")}</div>${measurementMarkup}
         ${product.addon?.enabled ? `<label class="c4c-qv-addon"><img src="${escapeHtml(product.addon.image || "/c4c/addons/c4c-code-bracelet.webp")}" alt="${escapeHtml(product.addon.imageAlt || product.addon.name || "ริสแบนด์ C4C")}" loading="lazy" decoding="async"><span class="c4c-qv-addon-copy"><strong>${escapeHtml(product.addon.name || "ริสแบนด์ C4C")}</strong><small>เพิ่ม ${formatMoney(Number(product.addon.price || 0), product.currency)} · เลือกเพิ่มริสแบนด์ในออเดอร์นี้</small><span class="c4c-qv-addon-tag">คุ้มกว่า</span></span><input type="checkbox" class="c4c-qv-addon-check" checked aria-label="เพิ่มริสแบนด์ C4C"></label>` : ""}
         <div class="c4c-qv-quantity-row"><span class="c4c-qv-label">จำนวน</span><div class="c4c-qv-quantity" aria-label="จำนวนสินค้า"><button type="button" data-quantity="decrease" aria-label="ลดจำนวน">−</button><output aria-live="polite">1</output><button type="button" data-quantity="increase" aria-label="เพิ่มจำนวน">+</button></div>${product.available ? "" : '<span class="c4c-qv-stock">สินค้าหมดชั่วคราว</span>'}</div></div>
         <div class="c4c-qv-actions">
@@ -280,7 +280,7 @@
       }
       track.style.transform = `translateX(-${slideIndex * 100}%)`;
       thumbs.forEach((thumb, thumbIndex) => thumb.setAttribute("aria-current", String(thumbIndex === slideIndex)));
-      count.textContent = `${slideIndex + 1} / ${galleryImages.length} · ${galleryImages[slideIndex]?.alt || `ภาพที่ ${slideIndex + 1}`}`;
+      count.textContent = `${slideIndex + 1} / ${galleryImages.length}`;
     };
     const stopAutoplay = () => window.clearTimeout(autoplay);
     const startAutoplay = () => {
