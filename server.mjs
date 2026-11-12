@@ -998,10 +998,11 @@ async function handleRequest(request, response) {
       }
       const payload = await readJsonBody(request, 9 * 1024 * 1024);
       const customerName = String(payload.customerName || "").trim().slice(0, 160);
-      const customerEmail = String(payload.customerEmail || "").trim().toLowerCase().slice(0, 254);
+      const googleEmail = String(authUser.email || "").trim().toLowerCase().slice(0, 254);
+      const customerEmail = googleEmail || String(payload.customerEmail || "").trim().toLowerCase().slice(0, 254);
       const phone = String(payload.phone || "").trim().slice(0, 32);
       const shippingAddress = Object.fromEntries(["address1", "address2", "district", "province", "postalCode"].map((key) => [key, String(payload.shippingAddress?.[key] || "").trim().slice(0, 180)]));
-      if (customerName.length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail) || phone.length < 8) throw new Error("กรุณากรอกชื่อ อีเมล และเบอร์โทรให้ครบ");
+      if (customerName.length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail) || phone.length < 8) throw new Error("กรุณากรอกชื่อและเบอร์โทรให้ครบ");
       const storefront = await readStorefrontSettings();
       if (!storefront.sellingEnabled) { sendJson(response, 409, { error: "ร้านปิดรับคำสั่งซื้อชั่วคราว" }); return; }
       if (!storefront.bankName || !storefront.bankAccountName || !storefront.bankAccountNumber) { sendJson(response, 409, { error: "ร้านยังไม่ได้ตั้งค่าบัญชีรับโอน กรุณาติดต่อร้านค้า" }); return; }

@@ -202,9 +202,9 @@
       <div class="section-title"><span class="slash">//</span><h2>ข้อมูลผู้รับ</h2></div>
       <p class="subcopy">กรอกข้อมูลติดต่อ${addressRequired ? "และที่อยู่จัดส่ง" : "สำหรับรับสินค้า"}</p>
       <form id="recipient-form" class="recipient-form">
-        <label class="field"><span>ชื่อ-นามสกุล <i>*</i></span><input name="customerName" autocomplete="name" required maxlength="160" placeholder="ชื่อและนามสกุล"></label>
+        <label class="field"><span>ชื่อ-นามสกุล <i>*</i></span><input name="customerName" autocomplete="name" required maxlength="160" placeholder="ชื่อและนามสกุล" value="${esc(state.user?.name || "")}"></label>
         <label class="field"><span>เบอร์โทรศัพท์ <i>*</i></span><input name="phone" type="tel" autocomplete="tel" required minlength="8" maxlength="32" placeholder="เบอร์โทรศัพท์"></label>
-        <label class="field"><span>อีเมล <i>*</i></span><input name="customerEmail" type="email" autocomplete="email" required maxlength="254" placeholder="อีเมลสำหรับติดต่อ"></label>
+        <label class="field"><span>อีเมล (จากบัญชี Google) <i>*</i></span><input name="customerEmail" type="email" autocomplete="email" readonly value="${esc(state.user?.email || "")}" style="background:#18181b;color:#f4f4f5;cursor:default"></label>
         <label class="field wide"><span>ช่องทางติดต่ออื่น</span><input name="additionalContact" maxlength="180" placeholder="Facebook, Instagram หรือ LINE (ถ้ามี)"></label>
         ${addressRequired ? `<label class="field wide"><span>ที่อยู่จัดส่ง <i>*</i></span><textarea name="address1" autocomplete="street-address" required placeholder="บ้านเลขที่ ถนน แขวง/ตำบล"></textarea></label>
           <label class="field"><span>อำเภอ / เขต <i>*</i></span><input name="district" autocomplete="address-level2" required maxlength="180"></label>
@@ -230,7 +230,7 @@
       const customer = state.customer;
       const payload = {
         customerName: customer.customerName,
-        customerEmail: customer.customerEmail,
+        customerEmail: state.user?.email || customer.customerEmail,
         phone: customer.phone,
         additionalContact: customer.additionalContact,
         fulfillmentMethod: state.method,
@@ -278,6 +278,7 @@
         window.location.replace("/account?next=/checkout");
         return;
       }
+      state.user = sessionData.user;
       if (!catalogResponse.ok || !settingsResponse.ok) throw new Error("โหลดข้อมูลสินค้าไม่สำเร็จ");
       const catalogData = await catalogResponse.json();
       const settingsData = await settingsResponse.json();
