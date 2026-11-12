@@ -56,10 +56,13 @@ create table if not exists public.products (
   side_image jsonb not null default '{}'::jsonb,
   sizes text[] not null default '{}',
   size_set_id text references public.product_size_sets(id) on delete set null,
+  addon jsonb not null default '{}'::jsonb check (jsonb_typeof(addon) = 'object'),
   sort_order integer not null default 0,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+alter table public.products add column if not exists addon jsonb not null default '{}'::jsonb;
 
 create index if not exists products_visibility_sort_idx on public.products (visible, sort_order);
 create index if not exists products_size_set_id_idx on public.products (size_set_id);
@@ -138,7 +141,7 @@ begin
   cross join lateral jsonb_array_elements(coalesce(sets.set_item->'rows', '[]'::jsonb)) with ordinality as row_entry(row_item, ordinality);
 
   insert into public.products
-    (handle, name, sku, color, price, currency, available, visible, featured, images, frame_image, side_image, sizes, size_set_id, sort_order)
+    (handle, name, sku, color, price, currency, available, visible, featured, images, frame_image, side_image, sizes, size_set_id, addon, sort_order)
   select
     item->>'handle',
     coalesce(item->>'name', ''),
@@ -154,6 +157,7 @@ begin
     coalesce(item->'sideImage', '{}'::jsonb),
     array(select jsonb_array_elements_text(coalesce(item->'sizes', '[]'::jsonb))),
     nullif(item->>'sizeSetId', ''),
+    coalesce(item->'addon', '{}'::jsonb),
     (entry.ordinality - 1)::integer
   from jsonb_array_elements(p_config->'products') with ordinality as entry(item, ordinality);
 

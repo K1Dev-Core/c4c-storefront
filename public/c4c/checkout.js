@@ -26,18 +26,19 @@
   const cleanItems = () => state.items
     .map((item) => ({ ...item, product: catalog.get(item.handle) }))
     .filter((item) => item.product && Number.isInteger(Number(item.quantity)) && Number(item.quantity) > 0);
-  const subtotal = () => cleanItems().reduce((sum, item) => sum + Number(item.product.price) * Number(item.quantity), 0);
+  const itemUnitPrice = (item) => Number(item.product.price) + (item.addon && item.product.addon?.enabled ? Number(item.product.addon.price || 0) : 0);
+  const subtotal = () => cleanItems().reduce((sum, item) => sum + itemUnitPrice(item) * Number(item.quantity), 0);
   const shipping = () => state.method === "shipping" ? Number(state.settings.shippingFee || 0) : 0;
   const total = () => subtotal() + shipping();
   const productImage = (product) => product?.images?.[0]?.url || product?.image || "/c4c/c4c-logo-white.png";
 
   function lineItems() {
-    return cleanItems().map(({ product, size, quantity }) => `
+    return cleanItems().map((item) => { const { product, size, quantity } = item; return `
       <article class="line-item">
         <img src="${esc(productImage(product))}" alt="${esc(product.name)}">
-        <div><strong>${esc(product.name)}</strong><small>ไซซ์ ${esc(size)} × ${Number(quantity)}</small></div>
-        <b>${money(Number(product.price) * Number(quantity), product.currency || "THB")}</b>
-      </article>`).join("");
+        <div><strong>${esc(product.name)}</strong><small>ไซซ์ ${esc(size)} × ${Number(quantity)}${item.addon && product.addon?.enabled ? ` · ${esc(product.addon.name || "กำไล C4C")}` : ""}</small></div>
+        <b>${money(itemUnitPrice(item) * Number(quantity), product.currency || "THB")}</b>
+      </article>`; }).join("");
   }
 
   function summary() {
@@ -234,7 +235,7 @@
         additionalContact: customer.additionalContact,
         fulfillmentMethod: state.method,
         shippingAddress: { address1: customer.address1, address2: customer.address2, district: customer.district, province: customer.province, postalCode: customer.postalCode },
-        items: cleanItems().map(({ handle, size, quantity }) => ({ handle, size, quantity })),
+        items: cleanItems().map(({ handle, size, quantity, addon }) => ({ handle, size, quantity, addon: Boolean(addon) })),
         paymentSlip: state.slip,
       };
       const response = await fetch("/api/orders", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });

@@ -216,11 +216,14 @@ async function loadProductConfigFromSource() {
   });
   if (supabaseConfigured()) {
     const admin = getServiceClient();
-    const [productsResult, setsResult, rowsResult] = await Promise.all([
-      admin.from("products").select("handle, name, sku, color, price, currency, available, visible, featured, images, frame_image, side_image, sizes, size_set_id, sort_order").order("sort_order"),
+    let [productsResult, setsResult, rowsResult] = await Promise.all([
+      admin.from("products").select("handle, name, sku, color, price, currency, available, visible, featured, images, frame_image, side_image, sizes, size_set_id, addon, sort_order").order("sort_order"),
       admin.from("product_size_sets").select("id, name, unit, description, material, fit, care, tags, notes, sort_order").order("sort_order"),
       admin.from("product_size_set_rows").select("size_set_id, size, chest, length, sort_order").order("sort_order"),
     ]);
+    if (productsResult.error && ["42703", "PGRST204"].includes(productsResult.error.code) && /addon/i.test(`${productsResult.error.message} ${productsResult.error.details || ""}`)) {
+      productsResult = await admin.from("products").select("handle, name, sku, color, price, currency, available, visible, featured, images, frame_image, side_image, sizes, size_set_id, sort_order").order("sort_order");
+    }
     const catalogErrors = [productsResult.error, setsResult.error, rowsResult.error].filter(Boolean);
     if (catalogErrors.some((error) => error.code === "42P01" || error.code === "PGRST205")) {
       const { data, error } = await admin.from("store_settings").select("value").eq("key", "products").maybeSingle();
@@ -244,7 +247,7 @@ async function loadProductConfigFromSource() {
         price: Number(product.price), currency: product.currency, available: product.available,
         visible: product.visible, featured: product.featured, images: product.images || [],
         frameImage: product.frame_image || {}, sideImage: product.side_image || {},
-        sizes: product.sizes || [], sizeSetId: product.size_set_id || "",
+        sizes: product.sizes || [], sizeSetId: product.size_set_id || "", addon: product.addon || {},
       })),
     });
   }
@@ -306,19 +309,24 @@ function validateProductConfig(data) {
     if (!/^[A-Z]{3}$/.test(currency)) throw new Error(`Invalid currency for ${handle}`);
     const images = (Array.isArray(product.images) ? product.images : []).slice(0, 12).map((image) => {
       const url = String(image.url || "").trim();
-      if (!isAllowedProductImageUrl(url)) throw new Error(`Images must use a local /c4c/ or configured Supabase Storage path (${handle}).`);
+      if (!isAllowedProductImageUrl(url)) throw new Error(`Images must use /c4c/, HTTPS, or configured Supabase Storage (${handle}).`);
       return { url, alt: String(image.alt || "").slice(0, 180) };
     });
     if (!images.length) throw new Error(`Add at least one image to ${handle}.`);
     const configurableImage = (image, fallback, label) => {
       const value = image || fallback;
       const url = String(value?.url || "").trim();
-      if (!isAllowedProductImageUrl(url)) throw new Error(`${label} must use a local /c4c/ or configured Supabase Storage path (${handle}).`);
+      if (!isAllowedProductImageUrl(url)) throw new Error(`${label} must use /c4c/, HTTPS, or configured Supabase Storage (${handle}).`);
       return { url, alt: String(value.alt || product.name || "").slice(0, 180) };
     };
     const sizeSetId = String(product.sizeSetId || "").trim();
     const sizeSet = sizeSets.find((set) => set.id === sizeSetId);
     if (sizeSetId && !sizeSet) throw new Error(`Unknown size set for ${handle}.`);
+    const addonInput = product.addon && typeof product.addon === "object" ? product.addon : {};
+    const addonPrice = Number(addonInput.price || 0);
+    if (!Number.isFinite(addonPrice) || addonPrice < 0 || addonPrice > 10000000) throw new Error(`Invalid add-on price for ${handle}`);
+    const addonImage = String(addonInput.image || "/c4c/addons/c4c-code-bracelet.webp").trim();
+    if (!isAllowedProductImageUrl(addonImage)) throw new Error(`Add-on image must use /c4c/, HTTPS, or configured Supabase Storage (${handle}).`);
     return {
       handle,
       name: String(product.name || "").trim().slice(0, 160),
@@ -333,6 +341,7 @@ function validateProductConfig(data) {
       sideImage: configurableImage(product.sideImage, images[0], "Side image"),
       sizes: sizeSet ? [...new Set(sizeSet.rows.map((row) => row.size))].slice(0, 20) : [...new Set((Array.isArray(product.sizes) ? product.sizes : []).map((size) => String(size).trim()).filter(Boolean))].slice(0, 20),
       sizeSetId,
+      addon: { enabled: Boolean(addonInput.enabled), name: String(addonInput.name || "กำไล C4C").trim().slice(0, 100), price: addonPrice, image: addonImage, imageAlt: String(addonInput.imageAlt || "กำไล C4C ลายวิทยาการคอมพิวเตอร์").trim().slice(0, 180) },
       images,
     };
   });
@@ -344,6 +353,8 @@ async function saveProductConfig(data) {
   if (!Array.isArray(data?.sizeSets)) data = { ...data, sizeSets: (await readProductConfig()).sizeSets || [] };
   const config = validateProductConfig(data);
   if (supabaseConfigured()) {
+    const { error: addonColumnError } = await getServiceClient().from("products").select("addon").limit(1);
+    if (addonColumnError) throw new Error("ก่อนบันทึกแอดออน ให้รัน supabase/add-product-addon.sql ใน Supabase SQL Editor ก่อน");
     const { error } = await getServiceClient().rpc("replace_product_catalog", { p_config: config });
     if (error && (error.code === "PGRST202" || error.code === "PGRST205" || error.code === "42883" || error.code === "42P01")) {
       throw new Error("ยังไม่ได้สร้างตารางสินค้าใน Supabase กรุณารันไฟล์ supabase/schema.sql ใน SQL Editor ก่อน");
@@ -491,11 +502,14 @@ async function saveLocalOrders(orders) {
 function isAllowedProductImageUrl(value) {
   const url = String(value || "").trim();
   if (url.startsWith("/c4c/")) return true;
-  if (!supabaseUrl) return false;
   try {
     const candidate = new URL(url);
-    const project = new URL(supabaseUrl);
-    return candidate.origin === project.origin && candidate.pathname.startsWith(`/storage/v1/object/public/${productImageBucket}/`);
+    if (candidate.protocol !== "https:" || candidate.username || candidate.password) return false;
+    if (supabaseUrl) {
+      const project = new URL(supabaseUrl);
+      if (candidate.origin === project.origin && candidate.pathname.startsWith(`/storage/v1/object/public/${productImageBucket}/`)) return true;
+    }
+    return true;
   } catch { return false; }
 }
 
@@ -798,7 +812,9 @@ async function handleRequest(request, response) {
         const product = config.products.find((candidate) => candidate.handle === item.handle && candidate.visible && candidate.available);
         const quantity = Number(item.quantity);
         if (!product || !product.sizes.includes(item.size) || !Number.isInteger(quantity) || quantity < 1 || quantity > 99) throw new Error("มีสินค้าในตะกร้าที่ไม่พร้อมขาย กรุณาตรวจรายการอีกครั้ง");
-        return { handle: product.handle, name: product.name, sku: product.sku, size: item.size, quantity, price: Number(product.price), image: product.images[0]?.url || "" };
+        const addon = Boolean(item.addon) && Boolean(product.addon?.enabled);
+        const addonPrice = addon ? Number(product.addon.price || 0) : 0;
+        return { handle: product.handle, name: product.name, sku: product.sku, size: item.size, quantity, price: Number(product.price) + addonPrice, addon: addon ? { name: product.addon.name || "กำไล C4C", price: addonPrice, image: product.addon.image } : null, image: product.images[0]?.url || "" };
       });
       const total = orderItems.reduce((sum, item) => sum + item.price * item.quantity, 0) + shippingFee;
       let paymentSlipPath = "";
