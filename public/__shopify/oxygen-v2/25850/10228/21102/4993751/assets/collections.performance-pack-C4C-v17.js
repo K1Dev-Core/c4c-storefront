@@ -3623,7 +3623,7 @@ var It = () => [
   zt = t(function () {
     let { products: e } = i();
     const [c4cReady, setC4cReady] = (0, L.useState)(!1);
-    (0, L.useEffect)(() => setC4cReady(!0), []);
+    (0, L.useEffect)(() => { window.__c4cReactHydrated = true; window.dispatchEvent(new Event(`c4c:react-hydrated`)); setC4cReady(!0); }, []);
     if (c4cReady) e = e.map((product) => {
       const [imageUrl, title] = C4C_PRODUCT_IMAGES[product.handle] || C4C_PRODUCT_IMAGES[`the-mvp-crew`];
       const image = { url: imageUrl, altText: title, width: 1536, height: 1024 };

@@ -30,6 +30,7 @@
   }
 
   function applyConfig(config) {
+    if (!config || !Array.isArray(config.products) || config.products.filter((product) => product.visible).length === 0) throw new Error("Product catalog is empty");
     window.C4CProducts = config.products || [];
     window.C4CProductConfig = config;
     window.C4CStorefrontSettings = { sellingEnabled: true, ...(config.storefront || {}) };
@@ -89,32 +90,37 @@
     // hide the rest so the configured items retain the existing interaction.
     window.dispatchEvent(new CustomEvent("c4c:products-updated", { detail: config }));
     window.dispatchEvent(new CustomEvent("c4c:storefront-updated", { detail: config.storefront || {} }));
+    document.documentElement.classList.add("c4c-catalog-ready");
+    document.querySelector(".c4c-catalog-error")?.remove();
   }
 
   const productConfigRequest = window.C4CProductConfigPromise || (window.C4CProductConfigPromise = fetch("/api/products", { cache: "no-store", signal: AbortSignal.timeout(5000) }).then((response) => {
     if (!response.ok) throw new Error("Product config request failed");
     return response.json();
   }));
-  productConfigRequest.then((config) => { if (config) applyConfig(config); }).catch((error) => console.error("C4C product config:", error));
+  let reactHydrated = Boolean(window.__c4cReactHydrated);
+  let pendingConfig = null;
+  const applyWhenHydrated = (config) => {
+    if (!config) return;
+    if (!reactHydrated) { pendingConfig = config; return; }
+    requestAnimationFrame(() => {
+      try { applyConfig(config); }
+      catch (error) { console.error("C4C product config:", error); window.C4CShowCatalogError?.(); }
+    });
+  };
+  window.addEventListener("c4c:react-hydrated", () => {
+    reactHydrated = true;
+    if (pendingConfig) { const config = pendingConfig; pendingConfig = null; applyWhenHydrated(config); }
+  }, { once: true });
+  productConfigRequest.then(applyWhenHydrated).catch((error) => { console.error("C4C product config:", error); window.C4CShowCatalogError?.(); });
 
   const liveUpdates = new EventSource("/api/storefront/events");
   liveUpdates.onmessage = (event) => {
-    try { applyConfig(JSON.parse(event.data)); }
+    try { applyWhenHydrated(JSON.parse(event.data)); }
     catch (error) { console.error("C4C live storefront update:", error); }
   };
 
-  let scheduled = false;
-  const hydrationObserver = new MutationObserver(() => {
-    if (!window.C4CProductConfig || scheduled) return;
-    scheduled = true;
-    requestAnimationFrame(() => {
-      scheduled = false;
-      const grids = [...document.querySelectorAll(".performance-pack__grid-apparel-template-1,.performance-pack__grid-apparel-template-2,.performance-pack__grid-apparel-template-3")];
-      if (grids.length < 3 || !grids.some((grid) => grid.querySelector("[data-model-handle]"))) return;
-      hydrationObserver.disconnect();
-      applyConfig(window.C4CProductConfig);
-    });
-  });
-  hydrationObserver.observe(document.documentElement, { childList: true, subtree: true });
-  window.setTimeout(() => hydrationObserver.disconnect(), 12000);
+  window.setTimeout(() => {
+    if (!window.__c4cReactHydrated && !document.querySelector(".c4c-catalog-error")) window.C4CShowCatalogError?.();
+  }, 20000);
 })();

@@ -1076,7 +1076,8 @@ async function handleRequest(request, response) {
       return;
     }
 
-    await proxyToShopify(request, response, new URL(`${url.pathname}${url.search}`, upstreamOrigin));
+    response.writeHead(404, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
+    response.end(JSON.stringify({ error: "ไม่พบหน้าที่ต้องการ" }));
   } catch (error) {
     console.error("Bundle runner request failed:", error);
     response.writeHead(502, { "content-type": "text/plain; charset=utf-8" });
@@ -1084,13 +1085,17 @@ async function handleRequest(request, response) {
   }
 }
 
-createServer((request, response) => {
-  handleRequest(request, response).catch((error) => {
-    console.error("Request handler failed:", error);
-    if (response.headersSent) { response.end(); return; }
-    sendJson(response, 500, { error: "เกิดข้อผิดพลาดระหว่างประมวลผลคำขอ" });
+export { handleRequest };
+
+if (!process.env.VERCEL) {
+  createServer((request, response) => {
+    handleRequest(request, response).catch((error) => {
+      console.error("Request handler failed:", error);
+      if (response.headersSent) { response.end(); return; }
+      sendJson(response, 500, { error: "เกิดข้อผิดพลาดระหว่างประมวลผลคำขอ" });
+    });
+  }).listen(port, "0.0.0.0", () => {
+    console.log(`C4C Store local preview: http://localhost:${port}/`);
+    startStorefrontRealtime();
   });
-}).listen(port, "0.0.0.0", () => {
-  console.log(`C4C Store local preview: http://localhost:${port}/`);
-  startStorefrontRealtime();
-});
+}
