@@ -1,5 +1,6 @@
 -- Run once in Supabase SQL Editor to enable configurable product add-ons.
 -- This additive migration preserves existing product rows and updates the catalog RPC.
+-- Run this file by itself and select all of its contents; do not run schema.sql for this change.
 
 alter table public.products add column if not exists addon jsonb not null default '{}'::jsonb check (jsonb_typeof(addon) = 'object');
 
@@ -43,7 +44,7 @@ begin
   cross join lateral jsonb_array_elements(coalesce(sets.set_item->'rows', '[]'::jsonb)) with ordinality as row_entry(row_item, ordinality);
 
   insert into public.products
-    (handle, name, sku, color, price, currency, available, visible, featured, images, frame_image, side_image, sizes, size_set_id, addon, sort_order)
+    ("handle", name, sku, color, price, currency, available, visible, featured, images, frame_image, side_image, sizes, size_set_id, addon, sort_order)
   select
     item->>'handle',
     coalesce(item->>'name', ''),
