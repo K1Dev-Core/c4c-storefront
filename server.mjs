@@ -37,6 +37,9 @@ const supabasePublishableKey = process.env.SUPABASE_PUBLISHABLE_KEY || process.e
 const supabaseSecretKey = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || "";
 const productImageBucket = process.env.SUPABASE_STORAGE_BUCKET || "c4c-products";
 const authCallbackUrl = process.env.AUTH_CALLBACK_URL || (!isProduction ? `http://localhost:${port}/auth/callback` : "");
+const resendApiKey = (process.env.RESEND_API_KEY || "").trim();
+const resendFromEmail = (process.env.RESEND_FROM_EMAIL || "C4C Store <noreply@store.c4c2026.xyz>").trim();
+const storeBaseUrl = (process.env.STORE_BASE_URL || "https://store.c4c2026.xyz").trim().replace(/\/+$/, "");
 const SUPABASE_FETCH_TIMEOUT_MS = 12000;
 const bootstrapAdmins = new Set((process.env.SUPABASE_ADMIN_EMAILS || "").split(",").map((email) => email.trim().toLowerCase()).filter(Boolean));
 let serviceClient;
@@ -531,6 +534,122 @@ function orderNumber() {
   return `C4C-${day}-${randomUUID().slice(0, 6).toUpperCase()}`;
 }
 
+function escEmailHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (char) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;",
+  }[char]));
+}
+
+function buildOrderNotificationEmail(order, statusOverride) {
+  const status = String(statusOverride || order?.status || "pending").toLowerCase();
+  const orderNum = String(order?.order_number || order?.orderNumber || "C4C-ORDER");
+  const isPickup = order?.fulfillment_method !== "shipping";
+  const items = Array.isArray(order?.items) ? order.items : [];
+  const shippingFee = Number(order?.shipping_fee || 0);
+  const itemsSubtotal = items.reduce((sum, item) => sum + Number(item.price || 0) * Number(item.quantity || 1), 0);
+  const total = Number(order?.total ?? (itemsSubtotal + shippingFee));
+  const ordersUrl = `${storeBaseUrl}/account/orders`;
+
+  const tr = (label, val, bold = false) => `<tr><td style="padding:10px 0;color:#a2a2a9;font-size:14px;border-bottom:1px solid #29292d">${label}</td><td style="padding:10px 0;text-align:right;color:${bold ? "#ff258b" : "#f2f2f3"};font-weight:${bold ? "700" : "500"};font-size:${bold ? "21px" : "14px"};border-bottom:1px solid #29292d">${val}</td></tr>`;
+  const callout = (label, val) => `<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-left:3px solid #ff258b;background:#21121b;margin:23px 0"><tr><td style="padding:15px 18px"><div style="color:#e9a5c7;font-size:12px;margin-bottom:5px">${label}</div><div style="font-weight:700;color:#fff;font-size:17px">${val}</div></td></tr></table>`;
+  const button = (label, url = ordersUrl) => `<table role="presentation" cellspacing="0" cellpadding="0" width="100%" style="margin:25px 0 8px"><tr><td bgcolor="#ff258b" style="text-align:center"><a href="${escEmailHtml(url)}" style="display:block;padding:15px 20px;font-size:15px;font-weight:700;text-decoration:none;color:#09090b">${label} &nbsp; →</a></td></tr></table>`;
+
+  const itemRowsHtml = items.map((item) => {
+    const qty = Number(item.quantity || 1);
+    const lineTotal = Number(item.price || 0) * qty;
+    const addonLine = item.addon?.name
+      ? `<div style="font-size:13px;color:#a3a3aa;margin-top:3px">ของแถม: ${escEmailHtml(item.addon.name)} × ${qty}</div>`
+      : "";
+    return `<tr><td style="padding:0 0 14px"><b>${escEmailHtml(item.name || "สินค้า C4C")}</b><div style="font-size:13px;color:#a3a3aa;margin-top:5px">ไซซ์ ${escEmailHtml(item.size || "-")} × ${qty}</div>${addonLine}</td><td style="text-align:right;vertical-align:top;font-weight:600;padding:0 0 14px">฿${lineTotal.toFixed(2)}</td></tr>`;
+  }).join("");
+
+  const summaryTable = () => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:22px 0 0;border-top:1px solid #414146"><tr><td colspan="2" style="padding:20px 0 14px;font-weight:700;font-size:16px">สรุปรายการสินค้า</td></tr>${itemRowsHtml}${tr("ยอดสินค้า", `฿${itemsSubtotal.toFixed(2)}`)}${tr("ค่าจัดส่ง", isPickup || shippingFee <= 0 ? "ฟรี" : `฿${shippingFee.toFixed(2)}`)}${tr("ยอดรวม", `฿${total.toFixed(2)}`, true)}</table>`;
+
+  let subject = `[C4C Store] ได้รับคำสั่งซื้อ ${orderNum}`;
+  let top = "เราได้รับคำสั่งซื้อของคุณแล้ว";
+  let stateBadge = status.toUpperCase();
+  let bodyContent = "";
+
+  if (status === "pending") {
+    subject = `[C4C Store] ได้รับคำสั่งซื้อ ${orderNum}`;
+    top = "เราได้รับคำสั่งซื้อของคุณแล้ว";
+    bodyContent = `<p style="margin:0 0 14px">ขอบคุณที่สนับสนุน <b>C4C 2026</b>! เราได้รับคำสั่งซื้อของคุณเรียบร้อยแล้ว</p>${callout("สถานะคำสั่งซื้อ", "ได้รับสลิปแล้ว กำลังรอแอดมินตรวจสอบยอดเงิน")}${summaryTable()}<p style="margin:20px 0 0;color:#bcbcc1;font-size:13px">เมื่อยืนยันการชำระเงินแล้ว เราจะแจ้งความคืบหน้าทางอีเมลอีกครั้ง</p>${button("ดูรายละเอียดคำสั่งซื้อ")}`;
+  } else if (status === "paid" || status === "processing") {
+    subject = status === "processing"
+      ? `[C4C Store] กำลังจัดเตรียมสินค้า ${orderNum}`
+      : `[C4C Store] ยืนยันการชำระเงิน ${orderNum}`;
+    top = status === "processing" ? "กำลังจัดเตรียมสินค้า" : "ชำระเงินเรียบร้อย";
+    bodyContent = `<p>เราตรวจสอบหลักฐานการโอนเงินของคุณแล้ว</p>${callout("สถานะการชำระเงิน", status === "processing" ? "ตรวจสอบยอดแล้ว · กำลังจัดเตรียมสินค้า" : "ตรวจสอบการชำระเงินเรียบร้อยแล้ว")}<p>คำสั่งซื้อของคุณกำลังเข้าสู่ขั้นตอน <b>จัดเตรียมสินค้า / สกรีนเสื้อ</b> ทีมงานจะแจ้งอีกครั้งเมื่อสินค้าพร้อมส่งหรือพร้อมรับ</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${tr("เลขที่คำสั่งซื้อ", escEmailHtml(orderNum))}${tr("ยอดชำระที่ยืนยัน", `฿${total.toFixed(2)}`)}</table>${button("ดูสถานะคำสั่งซื้อ")}`;
+  } else if (status === "shipped" || status === "completed") {
+    subject = status === "completed"
+      ? `[C4C Store] คำสั่งซื้อเสร็จสมบูรณ์ ${orderNum}`
+      : `[C4C Store] สินค้าพร้อมส่ง / พร้อมรับ ${orderNum}`;
+    top = status === "completed"
+      ? "คำสั่งซื้อเสร็จสมบูรณ์"
+      : (isPickup ? "พร้อมรับสินค้าแล้ว" : "สินค้ากำลังจัดส่ง");
+    if (isPickup) {
+      const pickupPlace = "หน้าค่าย C4C คณะวิทยาการคอมพิวเตอร์";
+      const pickupTime = String(order?.admin_note || "").trim() || "วันและเวลารับสินค้า — รอประกาศจากทีมงาน";
+      bodyContent = `<p>สินค้าของคุณ${status === "completed" ? "รับเรียบร้อยแล้ว ขอบคุณที่ร่วมสนับสนุน C4C 2026" : "พร้อมรับที่คณะแล้ว"}!</p>${callout("วิธีรับสินค้า", "รับเองที่คณะ")}<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${tr("สถานที่รับสินค้า", escEmailHtml(pickupPlace))}${tr("ช่วงวันเวลารับ", escEmailHtml(pickupTime))}</table><p style="font-size:13px;color:#aaa">โปรดนำเลขคำสั่งซื้อมาแสดงต่อทีมงานเมื่อรับสินค้า</p>${button("ดูรายละเอียดการรับสินค้า")}`;
+    } else {
+      const tracking = String(order?.tracking_number || "").trim() || "กำลังอัปเดตเลขพัสดุ";
+      bodyContent = `<p>สินค้าของคุณ${status === "completed" ? "จัดส่งสำเร็จแล้ว ขอบคุณที่ร่วมสนับสนุน C4C 2026" : "ถูกจัดส่งเรียบร้อยแล้ว"}!</p>${callout("สถานะการจัดส่ง", "จัดส่งไปรษณีย์")}<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${tr("เลขพัสดุ", escEmailHtml(tracking))}${tr("เลขคำสั่งซื้อ", escEmailHtml(orderNum))}</table><p style="font-size:13px;color:#bdbdc3;margin:17px 0 0">สามารถใช้เลขพัสดุด้านบนเพื่อตรวจสอบสถานะกับผู้ให้บริการขนส่งได้</p>${button("ดูสถานะคำสั่งซื้อ")}`;
+    }
+  } else {
+    subject = `[C4C Store] แจ้งการยกเลิกคำสั่งซื้อ ${orderNum}`;
+    top = "คำสั่งซื้อถูกยกเลิก";
+    stateBadge = "CANCELLED";
+    const adminNote = String(order?.admin_note || "").trim() || "กรุณาติดต่อทีมงานเพื่อตรวจสอบข้อมูลเพิ่มเติม";
+    bodyContent = `<p>เราขอแจ้งว่าคำสั่งซื้อของคุณถูกยกเลิกแล้ว โปรดตรวจสอบรายละเอียดด้านล่าง</p>${callout("สถานะคำสั่งซื้อ", "ยกเลิกคำสั่งซื้อแล้ว")}<div style="border:1px solid #434349;padding:16px;margin:20px 0"><div style="font-size:12px;color:#a6a6af;margin-bottom:7px">หมายเหตุจากแอดมิน</div><div style="color:#fff;font-size:14px">${escEmailHtml(adminNote)}</div></div><p style="font-size:13px;color:#bbb">หากต้องการสอบถามหรือแจ้งแก้ไข กรุณาติดต่อทีมงาน C4C</p>${button("ดูคำสั่งซื้อ / ติดต่อทีมงาน")}`;
+  }
+
+  const html = `<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escEmailHtml(subject)}</title></head><body style="margin:0;padding:0;background:#101013;color:#fff;font-family:Arial,Tahoma,sans-serif;-webkit-text-size-adjust:100%"><div style="display:none;max-height:0;overflow:hidden;opacity:0">${escEmailHtml(top)} — ${escEmailHtml(orderNum)}</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#101013"><tr><td align="center" style="padding:26px 10px 35px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:580px;background:#171719;border:1px solid #36363a"><tr><td style="padding:22px 30px;border-bottom:1px solid #333;background:#0a0a0c"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td style="vertical-align:middle"><span style="font-size:29px;font-weight:800;font-style:italic;letter-spacing:-1px;color:white">C<span style="color:#ff258b">4</span>C Store</span><div style="color:#999;font-size:10px;letter-spacing:3px;margin-top:4px">COMSCI MSU CLUB</div></td><td align="right" style="vertical-align:middle"><span style="color:#ff258b;font-size:22px;font-weight:800;letter-spacing:-4px">///</span><div style="font-size:9px;letter-spacing:1px;color:#777;margin-top:3px">EST. 2026</div></td></tr></table></td></tr><tr><td style="background:#ff258b;height:3px;font-size:1px;line-height:3px">&nbsp;</td></tr><tr><td style="padding:32px 30px 28px"><table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="margin-bottom:14px"><tr><td style="color:#ff258b;letter-spacing:2px;font-size:11px;font-weight:700">// ORDER UPDATE &nbsp; ${escEmailHtml(stateBadge)}</td><td align="right" style="font-size:10px;color:#707078;letter-spacing:2px">C4C / 26</td></tr></table><h1 style="font-size:26px;line-height:1.4;margin:0 0 12px;color:#fff;font-weight:700">${escEmailHtml(top)}<span style="color:#ff258b"> /</span></h1><div style="color:#aaa;font-size:13px;margin-bottom:25px">คำสั่งซื้อ <span style="color:white;font-weight:700">${escEmailHtml(orderNum)}</span></div><div style="color:#e5e5e8;font-size:14px;line-height:1.9">${bodyContent}</div></td></tr><tr><td style="padding:20px 30px 26px;background:#101012;border-top:1px solid #303035"><div style="color:#fff;font-weight:700;font-size:13px">C4C STORE</div><div style="color:#83838b;font-size:11px;line-height:1.8;margin-top:6px">ขอบคุณที่สนับสนุนชมรมวิทยาการคอมพิวเตอร์ มมส<br>อีเมลฉบับนี้ส่งอัตโนมัติเพื่อแจ้งสถานะคำสั่งซื้อ</div><div style="color:#ff258b;font-size:10px;letter-spacing:2px;margin-top:13px;border-top:1px solid #34343a;padding-top:13px">/// &nbsp; EAT · SLEEP · CODE · REPEAT</div></td></tr></table></td></tr></table></body></html>`;
+
+  return { subject, html };
+}
+
+async function sendOrderNotificationEmail(order, statusOverride) {
+  const recipient = String(order?.customer_email || "").trim();
+  if (!recipient || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) {
+    return { sent: false, reason: "invalid_recipient" };
+  }
+  const apiKey = (process.env.RESEND_API_KEY || resendApiKey).trim();
+  const fromEmail = (process.env.RESEND_FROM_EMAIL || resendFromEmail).trim();
+  if (!apiKey) {
+    return { sent: false, reason: "missing_api_key" };
+  }
+  try {
+    const { subject, html } = buildOrderNotificationEmail(order, statusOverride);
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from: fromEmail,
+        to: [recipient],
+        subject,
+        html,
+      }),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const errMsg = body?.message || body?.error || `HTTP ${res.status}`;
+      console.warn(`Resend email failed for ${order?.order_number || recipient}:`, errMsg);
+      return { sent: false, reason: errMsg };
+    }
+    return { sent: true, id: body?.id || "" };
+  } catch (error) {
+    console.warn("Resend email exception:", error instanceof Error ? error.message : error);
+    return { sent: false, reason: error instanceof Error ? error.message : "network_error" };
+  }
+}
+
 async function readLocalOrders() {
   try { const orders = JSON.parse(await readFile(ordersPath, "utf8")); return Array.isArray(orders) ? orders : []; }
   catch (error) { if (error?.code === "ENOENT") return []; throw error; }
@@ -806,6 +925,12 @@ async function handleRequest(request, response) {
     return;
   }
 
+  if (url.pathname === "/admin/emails" && request.method === "GET") {
+    if (!(await hasAdminAccess(request, response))) { response.writeHead(302, { location: "/account?admin=required", "cache-control": "no-store" }); response.end(); return; }
+    sendHtml(response, 200, await readFile(resolve(publicRoot, "admin/email-preview.html"), "utf8"));
+    return;
+  }
+
   if (["/admin/admin.js", "/admin/admin.css"].includes(url.pathname) && request.method === "GET") {
     if (!(await hasAdminAccess(request, response))) { response.writeHead(302, { location: "/account?admin=required", "cache-control": "no-store" }); response.end(); return; }
     const file = resolve(publicRoot, url.pathname.slice(1));
@@ -928,7 +1053,8 @@ async function handleRequest(request, response) {
         orders.unshift(order);
         await saveLocalOrders(orders);
       }
-      sendJson(response, 201, { ok: true, order: { id: order.id, orderNumber: order.order_number, status: order.status, total: order.total, currency: order.currency } });
+      const emailResult = await sendOrderNotificationEmail(order, "pending");
+      sendJson(response, 201, { ok: true, order: { id: order.id, orderNumber: order.order_number, status: order.status, total: order.total, currency: order.currency }, email: emailResult });
     } catch (error) { console.error("Order creation failed:", error); sendJson(response, 400, { error: error instanceof Error ? error.message : "บันทึกคำสั่งซื้อไม่สำเร็จ" }); }
     return;
   }
@@ -991,7 +1117,7 @@ async function handleRequest(request, response) {
         const patch = { status: payload.status, tracking_number: String(payload.trackingNumber || "").trim().slice(0, 120), admin_note: String(payload.adminNote || "").trim().slice(0, 1000), updated_at: new Date().toISOString() };
         let data;
         if (supabaseConfigured()) {
-          const { data: updated, error } = await getServiceClient().from("orders").update(patch).eq("id", orderUpdate[1]).select("id, order_number, status, tracking_number, admin_note").maybeSingle();
+          const { data: updated, error } = await getServiceClient().from("orders").update(patch).eq("id", orderUpdate[1]).select("*").maybeSingle();
           if (error) throw error;
           data = updated;
         } else {
@@ -1000,7 +1126,8 @@ async function handleRequest(request, response) {
           if (index >= 0) { orders[index] = { ...orders[index], ...patch }; await saveLocalOrders(orders); data = orders[index]; }
         }
         if (!data) { sendJson(response, 404, { error: "ไม่พบคำสั่งซื้อ" }); return; }
-        sendJson(response, 200, { ok: true, order: data });
+        const emailResult = payload.sendEmail === false ? { sent: false, reason: "skipped" } : await sendOrderNotificationEmail(data, data.status);
+        sendJson(response, 200, { ok: true, order: data, email: emailResult });
       } catch (error) { sendJson(response, 400, { error: error instanceof Error ? error.message : "อัปเดตคำสั่งซื้อไม่สำเร็จ" }); }
       return;
     }
