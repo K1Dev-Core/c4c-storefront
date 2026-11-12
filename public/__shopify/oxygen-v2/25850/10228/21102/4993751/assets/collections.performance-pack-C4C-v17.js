@@ -3602,7 +3602,7 @@ var It = () => [
   ],
   Lt = () => {
     let e = `คอลเลกชัน C4C`,
-      t = `/__shopify/s/files/1/0458/4836/3030/files/Perfomance-Pack_Social-Image.jpg`,
+      t = `https://store.c4c2026.xyz/c4c/og-banner.png?v=20261112`,
       n = g(e, null, t, null),
       r = v(e, null, t);
     return [{ title: e }, { name: `description`, content: p }, ...n, ...r];

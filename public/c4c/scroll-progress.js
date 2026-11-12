@@ -7,6 +7,156 @@
   let observerWorkScheduled = false;
 
   const findScroller = () => document.querySelector(".performance-pack__grid-apparel-template-1")?.closest(".overflow-auto") || null;
+  const isOverlayOpen = () => Boolean(document.querySelector(".c4c-qv-backdrop, .c4c-cart-backdrop, [role=dialog][aria-modal=true]"));
+
+  function installTouchVerticalScroll() {
+    if (window.__c4cTouchScrollInstalled) return;
+    window.__c4cTouchScrollInstalled = true;
+
+    let startX = 0;
+    let startY = 0;
+    let lastY = 0;
+    let lastTime = 0;
+    let velocity = 0;
+    let axis = null;
+    let rafId = 0;
+
+    const stopMomentum = () => {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+
+    const hasScrollableVerticalParent = (target, rootScroller) => {
+      let node = target instanceof Element ? target : null;
+      while (node && node !== rootScroller && node !== document.body && node !== document.documentElement) {
+        const style = window.getComputedStyle(node);
+        if ((style.overflowY === "auto" || style.overflowY === "scroll") && node.scrollHeight > node.clientHeight + 1) {
+          return true;
+        }
+        node = node.parentElement;
+      }
+      return false;
+    };
+
+    window.addEventListener(
+      "touchstart",
+      (event) => {
+        stopMomentum();
+        if (event.touches.length !== 1 || isOverlayOpen()) {
+          axis = null;
+          return;
+        }
+        const activeScroller = findScroller();
+        if (!activeScroller || activeScroller.scrollWidth <= activeScroller.clientWidth) {
+          axis = null;
+          return;
+        }
+        if (hasScrollableVerticalParent(event.target, activeScroller)) {
+          axis = null;
+          return;
+        }
+        const touch = event.touches[0];
+        startX = touch.clientX;
+        startY = touch.clientY;
+        lastY = touch.clientY;
+        lastTime = performance.now();
+        velocity = 0;
+        axis = null;
+      },
+      { capture: true, passive: true }
+    );
+
+    window.addEventListener(
+      "touchmove",
+      (event) => {
+        if (event.touches.length !== 1 || isOverlayOpen()) return;
+        const activeScroller = findScroller();
+        if (!activeScroller) return;
+        const max = activeScroller.scrollWidth - activeScroller.clientWidth;
+        if (max <= 0) return;
+
+        const touch = event.touches[0];
+        const totalDx = touch.clientX - startX;
+        const totalDy = touch.clientY - startY;
+
+        if (!axis) {
+          if (Math.abs(totalDx) < 6 && Math.abs(totalDy) < 6) return;
+          axis = Math.abs(totalDy) >= Math.abs(totalDx) ? "y" : "x";
+        }
+
+        if (axis !== "y") return;
+
+        if (event.cancelable) event.preventDefault();
+        event.stopImmediatePropagation();
+
+        if (window.__c4cLenis?.isStopped) {
+          window.__c4cLenis.start();
+        }
+
+        const now = performance.now();
+        const dt = Math.max(8, Math.min(64, now - lastTime));
+        const stepY = lastY - touch.clientY;
+        const delta = stepY * 1.35;
+        const instVelocity = delta / dt;
+        velocity = velocity * 0.35 + instVelocity * 0.65;
+
+        activeScroller.scrollLeft = Math.max(0, Math.min(max, activeScroller.scrollLeft + delta));
+        lastY = touch.clientY;
+        lastTime = now;
+      },
+      { capture: true, passive: false }
+    );
+
+    const onTouchEnd = () => {
+      if (axis !== "y") {
+        axis = null;
+        return;
+      }
+      axis = null;
+      if (performance.now() - lastTime > 110 || Math.abs(velocity) <= 0.06) {
+        velocity = 0;
+        return;
+      }
+
+      let prevTime = performance.now();
+      const stepMomentum = (now) => {
+        const activeScroller = findScroller();
+        if (!activeScroller || isOverlayOpen()) {
+          rafId = 0;
+          return;
+        }
+        const max = activeScroller.scrollWidth - activeScroller.clientWidth;
+        if (max <= 0) {
+          rafId = 0;
+          return;
+        }
+        const dt = Math.max(8, Math.min(34, now - prevTime));
+        prevTime = now;
+        velocity *= Math.pow(0.94, dt / 16);
+        const delta = velocity * dt;
+        if (Math.abs(delta) < 0.35) {
+          rafId = 0;
+          return;
+        }
+        const next = Math.max(0, Math.min(max, activeScroller.scrollLeft + delta));
+        if (next === activeScroller.scrollLeft) {
+          rafId = 0;
+          return;
+        }
+        activeScroller.scrollLeft = next;
+        rafId = requestAnimationFrame(stepMomentum);
+      };
+
+      rafId = requestAnimationFrame(stepMomentum);
+    };
+
+    window.addEventListener("touchend", onTouchEnd, { capture: true, passive: true });
+    window.addEventListener("touchcancel", onTouchEnd, { capture: true, passive: true });
+  }
+
+  installTouchVerticalScroll();
 
   function positionTrack() {
     if (!progress) return;
