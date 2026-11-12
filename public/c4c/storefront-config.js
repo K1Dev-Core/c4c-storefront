@@ -40,7 +40,7 @@
     const assigned = new Map();
     grids.forEach((grid, index) => {
       // The original bundle has nine Shopify cards and no C4C handles for three
-      // of our colors. Treat its first six card slots as the configurable catalog.
+      // of our colors. Treat its first eight card slots as the configurable catalog.
       const model = grid.querySelector("[data-model-handle]");
       const product = config.products[index];
       if (!product || !product.visible || !model) { grid.hidden = true; return; }
@@ -85,7 +85,7 @@
     });
 
     // Do not append unrelated cards beside the original horizontal product scene.
-    // The source bundle already provides nine slots; use six for the catalog and
+    // The source bundle already provides nine slots; use eight for the catalog and
     // hide the rest so the configured items retain the existing interaction.
     window.dispatchEvent(new CustomEvent("c4c:products-updated", { detail: config }));
     window.dispatchEvent(new CustomEvent("c4c:storefront-updated", { detail: config.storefront || {} }));

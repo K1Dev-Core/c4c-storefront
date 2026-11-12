@@ -306,6 +306,108 @@
         "image": "/c4c/addons/c4c-code-bracelet.webp",
         "imageAlt": "ริสแบนด์ C4C 2026"
       }
+    },
+    {
+      "sku": "C4C-POLO-BLK",
+      "name": "เสื้อโปโลค่าย C4C 2026 — สีดำ",
+      "color": "ดำ",
+      "price": 350,
+      "sizes": [
+        "S",
+        "M",
+        "L",
+        "XL",
+        "2XL",
+        "3XL",
+        "4XL",
+        "5XL"
+      ],
+      "handle": "c4c-2026-polo-black",
+      "images": [
+        {
+          "alt": "เสื้อโปโลค่าย C4C 2026 สีดำ ด้านหน้า",
+          "url": "/c4c/products/2026/c4c-2026-polo-black-front.webp"
+        },
+        {
+          "alt": "เสื้อโปโลค่าย C4C 2026 สีดำ ด้านหลัง",
+          "url": "/c4c/products/2026/c4c-2026-polo-black-back.webp"
+        },
+        {
+          "alt": "นายแบบสวมเสื้อโปโลค่าย C4C 2026 สีดำ",
+          "url": "/c4c/products/2026/c4c-2026-polo-black-model.webp"
+        }
+      ],
+      "visible": true,
+      "currency": "THB",
+      "featured": false,
+      "available": true,
+      "sideImage": {
+        "alt": "นายแบบสวมเสื้อโปโลค่าย C4C 2026 สีดำ",
+        "url": "/c4c/products/2026/c4c-2026-polo-black-model.webp"
+      },
+      "sizeSetId": "c4c-polo",
+      "frameImage": {
+        "alt": "เสื้อโปโลค่าย C4C 2026 สีดำ ด้านหน้า",
+        "url": "/c4c/products/2026/c4c-2026-polo-black-front.webp"
+      },
+      "addon": {
+        "enabled": true,
+        "name": "ริสแบนด์ C4C 2026",
+        "price": 29,
+        "image": "/c4c/addons/c4c-code-bracelet.webp",
+        "imageAlt": "ริสแบนด์ C4C 2026"
+      }
+    },
+    {
+      "sku": "C4C-POLO-WHT",
+      "name": "เสื้อโปโลค่าย C4C 2026 — สีขาว",
+      "color": "ขาว",
+      "price": 350,
+      "sizes": [
+        "S",
+        "M",
+        "L",
+        "XL",
+        "2XL",
+        "3XL",
+        "4XL",
+        "5XL"
+      ],
+      "handle": "c4c-2026-polo-white",
+      "images": [
+        {
+          "alt": "เสื้อโปโลค่าย C4C 2026 สีขาว ด้านหน้า",
+          "url": "/c4c/products/2026/c4c-2026-polo-white-front.webp"
+        },
+        {
+          "alt": "เสื้อโปโลค่าย C4C 2026 สีขาว ด้านหลัง",
+          "url": "/c4c/products/2026/c4c-2026-polo-white-back.webp"
+        },
+        {
+          "alt": "นายแบบสวมเสื้อโปโลค่าย C4C 2026 สีขาว",
+          "url": "/c4c/products/2026/c4c-2026-polo-white-model.webp"
+        }
+      ],
+      "visible": true,
+      "currency": "THB",
+      "featured": false,
+      "available": true,
+      "sideImage": {
+        "alt": "นายแบบสวมเสื้อโปโลค่าย C4C 2026 สีขาว",
+        "url": "/c4c/products/2026/c4c-2026-polo-white-model.webp"
+      },
+      "sizeSetId": "c4c-polo",
+      "frameImage": {
+        "alt": "เสื้อโปโลค่าย C4C 2026 สีขาว ด้านหน้า",
+        "url": "/c4c/products/2026/c4c-2026-polo-white-front.webp"
+      },
+      "addon": {
+        "enabled": true,
+        "name": "ริสแบนด์ C4C 2026",
+        "price": 29,
+        "image": "/c4c/addons/c4c-code-bracelet.webp",
+        "imageAlt": "ริสแบนด์ C4C 2026"
+      }
     }
   ],
   "sizeSets": [
@@ -360,6 +462,67 @@
           "chest": "56",
           "length": "35",
           "priceAdjustment": 30
+        }
+      ],
+      "tags": [],
+      "unit": "นิ้ว",
+      "notes": "",
+      "description": "",
+      "material": "",
+      "fit": "",
+      "care": ""
+    },
+    {
+      "id": "c4c-polo",
+      "name": "เสื้อโปโลค่าย C4C 2026",
+      "rows": [
+        {
+          "size": "S",
+          "chest": "38",
+          "length": "26",
+          "priceAdjustment": 0
+        },
+        {
+          "size": "M",
+          "chest": "40",
+          "length": "27",
+          "priceAdjustment": 0
+        },
+        {
+          "size": "L",
+          "chest": "42",
+          "length": "28",
+          "priceAdjustment": 0
+        },
+        {
+          "size": "XL",
+          "chest": "44",
+          "length": "29",
+          "priceAdjustment": 0
+        },
+        {
+          "size": "2XL",
+          "chest": "46",
+          "length": "30",
+          "priceAdjustment": 0
+        },
+        {
+          "size": "3XL",
+          "chest": "48",
+          "length": "31",
+          "priceAdjustment": 0
+        },
+        {
+          "size": "4XL",
+          "chest": "50",
+          "length": "31",
+          "priceAdjustment": 0
+        },
+        {
+          "size": "5XL",
+          "chest": "52",
+          "length": "32",
+          "priceAdjustment": 0
         }
       ],
       "tags": [],
