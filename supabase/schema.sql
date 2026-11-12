@@ -37,9 +37,12 @@ create table if not exists public.product_size_set_rows (
   size text not null,
   chest text not null default '',
   length text not null default '',
+  price_adjustment numeric(12,2) not null default 0 check (price_adjustment >= 0),
   sort_order integer not null default 0,
   primary key (size_set_id, size)
 );
+
+alter table public.product_size_set_rows add column if not exists price_adjustment numeric(12,2) not null default 0 check (price_adjustment >= 0);
 
 create table if not exists public.products (
   handle text primary key,
@@ -130,12 +133,13 @@ begin
     (entry.ordinality - 1)::integer
   from jsonb_array_elements(coalesce(p_config->'sizeSets', '[]'::jsonb)) with ordinality as entry(item, ordinality);
 
-  insert into public.product_size_set_rows (size_set_id, size, chest, length, sort_order)
+  insert into public.product_size_set_rows (size_set_id, size, chest, length, price_adjustment, sort_order)
   select
     set_item->>'id',
     row_item->>'size',
     coalesce(row_item->>'chest', ''),
     coalesce(row_item->>'length', ''),
+    coalesce(nullif(row_item->>'priceAdjustment', '')::numeric, 0),
     (row_entry.ordinality - 1)::integer
   from jsonb_array_elements(coalesce(p_config->'sizeSets', '[]'::jsonb)) as sets(set_item)
   cross join lateral jsonb_array_elements(coalesce(sets.set_item->'rows', '[]'::jsonb)) with ordinality as row_entry(row_item, ordinality);

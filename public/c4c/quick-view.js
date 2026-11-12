@@ -125,7 +125,7 @@
     .c4c-qv-measure span{display:grid;gap:1px;min-width:0}.c4c-qv-measure small{color:#aaa;font-size:12px}.c4c-qv-measure strong{font-size:14px;font-variant-numeric:tabular-nums}
     .c4c-qv-size-extra{margin-top:10px;color:#c9c6bd;font-size:13px;line-height:1.55}
     .c4c-qv-size,.c4c-qv-close{border:1px solid #eee9;padding:12px 18px;background:transparent;color:inherit;font:inherit;cursor:pointer;transition:background .18s ease,color .18s ease,border-color .18s ease}
-    .c4c-qv-size{min-width:clamp(48px,5vw,76px);min-height:44px;padding:8px 14px;border-radius:0;font-size:16px}
+    .c4c-qv-size{display:grid;justify-items:center;gap:1px;min-width:clamp(48px,5vw,76px);min-height:44px;padding:6px 12px;border-radius:0;font-size:16px;line-height:1.15}.c4c-qv-size small{font-size:10px;line-height:1.1;color:#fc44a1}.c4c-qv-size[aria-pressed=true] small,.c4c-qv-size:hover small{color:#090909}
     .c4c-qv-size[aria-pressed=true],.c4c-qv-size:hover{border-color:#fc44a1;background:#fc44a1;color:#090909}.c4c-qv-close:hover,.c4c-qv-close:focus-visible{background:transparent;color:#fc44a1}
     .c4c-qv-quantity-row{display:flex;align-items:center;flex-wrap:wrap;gap:14px;margin-top:18px}
     .c4c-qv-quantity{display:inline-flex;align-items:center;overflow:hidden;border:1px solid #666;border-radius:0}
@@ -230,7 +230,7 @@
         <div class="c4c-qv-count" aria-live="polite">1 / ${galleryImages.length} · ภาพที่ 1</div>
       </div>
       <div class="c4c-qv-info"><div class="c4c-qv-product-head"><h2 class="c4c-qv-title">${escapeHtml(product.name)}</h2><p class="c4c-qv-price" data-unit-price>${formatMoney(product.price, product.currency)}</p>${productDescription ? `<p class="c4c-qv-description">${productDescription}</p>` : ""}</div>
-        <div><div class="c4c-qv-option-head"><span class="c4c-qv-label">ขนาด</span></div><div class="c4c-qv-sizes" role="group" aria-label="เลือกไซซ์สินค้า">${productSizes.map((size, index) => `<button class="c4c-qv-size" type="button" aria-pressed="${index === 0}" data-size="${escapeHtml(size)}">${escapeHtml(size)}</button>`).join("")}</div>${measurementMarkup}
+        <div><div class="c4c-qv-option-head"><span class="c4c-qv-label">ขนาด</span></div><div class="c4c-qv-sizes" role="group" aria-label="เลือกไซซ์สินค้า">${productSizes.map((size, index) => { const adjustment = Number(measurementsFor(size)?.priceAdjustment || 0); return `<button class="c4c-qv-size" type="button" aria-pressed="${index === 0}" data-size="${escapeHtml(size)}">${escapeHtml(size)}${adjustment ? `<small>+${formatMoney(adjustment, product.currency)}</small>` : ""}</button>`; }).join("")}</div>${measurementMarkup}
         ${product.addon?.enabled ? `<label class="c4c-qv-addon"><img src="${escapeHtml(product.addon.image || "/c4c/addons/c4c-code-bracelet.webp")}" alt="${escapeHtml(product.addon.imageAlt || product.addon.name || "ริสแบนด์ C4C")}" loading="lazy" decoding="async"><span class="c4c-qv-addon-copy"><strong>${escapeHtml(product.addon.name || "ริสแบนด์ C4C")}</strong><small>เพิ่ม ${formatMoney(Number(product.addon.price || 0), product.currency)} · เลือกเพิ่มริสแบนด์ในออเดอร์นี้</small><span class="c4c-qv-addon-tag">คุ้มกว่า</span></span><input type="checkbox" class="c4c-qv-addon-check" checked aria-label="เพิ่มริสแบนด์ C4C"></label>` : ""}
         <div class="c4c-qv-quantity-row"><span class="c4c-qv-label">จำนวน</span><div class="c4c-qv-quantity" aria-label="จำนวนสินค้า"><button type="button" data-quantity="decrease" aria-label="ลดจำนวน">−</button><output aria-live="polite">1</output><button type="button" data-quantity="increase" aria-label="เพิ่มจำนวน">+</button></div>${product.available ? "" : '<span class="c4c-qv-stock">สินค้าหมดชั่วคราว</span>'}</div></div>
         <div class="c4c-qv-actions">
@@ -251,8 +251,9 @@
     const quantityOutput = backdrop.querySelector(".c4c-qv-quantity output");
     let quantity = 1;
     const addonCheck = backdrop.querySelector(".c4c-qv-addon-check");
-    const updateDisplayedPrice = () => {
-      const unitPrice = Number(product.price) + (addonCheck?.checked ? Number(product.addon?.price || 0) : 0);
+    const updateDisplayedPrice = (size = backdrop.querySelector('.c4c-qv-size[aria-pressed="true"]')?.dataset.size || productSizes[0]) => {
+      const sizeAdjustment = Number(measurementsFor(size)?.priceAdjustment || 0);
+      const unitPrice = Number(product.price) + sizeAdjustment + (addonCheck?.checked ? Number(product.addon?.price || 0) : 0);
       const priceNode = backdrop.querySelector("[data-unit-price]");
       if (priceNode) priceNode.textContent = formatMoney(unitPrice, product.currency);
     };
@@ -335,7 +336,7 @@
     backdrop.addEventListener("click", (event) => {
       if (event.target === backdrop || event.target.closest(".c4c-qv-close")) close();
       const sizeButton = event.target.closest(".c4c-qv-size");
-      if (sizeButton) { backdrop.querySelectorAll(".c4c-qv-size").forEach((item) => item.setAttribute("aria-pressed", String(item === sizeButton))); updateMeasurements(sizeButton.dataset.size); }
+      if (sizeButton) { backdrop.querySelectorAll(".c4c-qv-size").forEach((item) => item.setAttribute("aria-pressed", String(item === sizeButton))); updateMeasurements(sizeButton.dataset.size); updateDisplayedPrice(sizeButton.dataset.size); }
       const quantityButton = event.target.closest("[data-quantity]");
       if (quantityButton) {
         quantity = Math.max(1, Math.min(99, quantity + (quantityButton.dataset.quantity === "increase" ? 1 : -1)));
@@ -343,7 +344,7 @@
         quantityOutput.textContent = String(quantity);
       }
       if (event.target.closest(".c4c-qv-add")) {
-        const size = backdrop.querySelector('.c4c-qv-size[aria-pressed="true"]')?.textContent || "M";
+        const size = backdrop.querySelector('.c4c-qv-size[aria-pressed="true"]')?.dataset.size || "M";
         addCartItem(handle, size, quantity, Boolean(addonCheck?.checked));
         close();
         openCart();
@@ -473,8 +474,9 @@
       const content = backdrop.querySelector(".c4c-cart-content");
       if (!items.length) { content.innerHTML = `<div class="c4c-cart-empty"><svg class="c4c-cart-empty-icon" aria-hidden="true" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 17h32l-3 26H11L8 17Z"/><path d="M17 18v-5a7 7 0 0 1 14 0v5"/><path d="M18 27c1.5 2 3.5 3 6 3s4.5-1 6-3"/></svg><h3>ยังไม่มีสินค้าในตะกร้า</h3><p>ยังเลือกไม่ถูกใช่ไหม? เลือกเสื้อ C4C ที่ชอบแล้วกลับมาได้เลย</p><button class="c4c-cart-shop" type="button">เลือกดูสินค้า</button></div>`; return; }
       const currency = products[items[0].handle].currency;
-      const total = items.reduce((sum, item) => { const product = products[item.handle]; return sum + (Number(product.price) + (item.addon && product.addon?.enabled ? Number(product.addon.price || 0) : 0)) * item.quantity; }, 0);
-      content.innerHTML = `<div class="c4c-cart-lines">${items.map((item, index) => { const product = products[item.handle]; const unitPrice = Number(product.price) + (item.addon && product.addon?.enabled ? Number(product.addon.price || 0) : 0); return `<article class="c4c-cart-line"><img src="${escapeHtml(product.image)}" alt="${escapeHtml(product.name)}"><div><h3>${escapeHtml(product.name)}</h3><p>ไซซ์ ${escapeHtml(item.size)} · จำนวน ${item.quantity}${item.addon && product.addon?.enabled ? ` · ${escapeHtml(product.addon.name || "ริสแบนด์ C4C")}` : ""}</p><p>${formatMoney(unitPrice * item.quantity, product.currency)}</p></div><button class="c4c-cart-remove" type="button" data-remove-index="${index}" aria-label="ลบ ${escapeHtml(product.name)}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6m4-6v6M5 7l1 14h12l1-14M9 7V4h6v3"/></svg></button></article>`; }).join("")}</div><div class="c4c-cart-foot"><span>ยอดรวม</span><strong>${formatMoney(total, currency)}</strong><button class="c4c-cart-checkout" type="button" ${window.C4CStorefrontSettings?.sellingEnabled === false ? "disabled" : ""}>${window.C4CStorefrontSettings?.sellingEnabled === false ? "ร้านปิดรับคำสั่งซื้อ" : "ดำเนินการสั่งซื้อ"}</button></div>`;
+      const sizePriceAdjustment = (product, size) => Number(productSizeSets.find((set) => set.id === product.sizeSetId)?.rows.find((row) => row.size === size)?.priceAdjustment || 0);
+      const total = items.reduce((sum, item) => { const product = products[item.handle]; return sum + (Number(product.price) + sizePriceAdjustment(product, item.size) + (item.addon && product.addon?.enabled ? Number(product.addon.price || 0) : 0)) * item.quantity; }, 0);
+      content.innerHTML = `<div class="c4c-cart-lines">${items.map((item, index) => { const product = products[item.handle]; const sizeAdjustment = sizePriceAdjustment(product, item.size); const unitPrice = Number(product.price) + sizeAdjustment + (item.addon && product.addon?.enabled ? Number(product.addon.price || 0) : 0); return `<article class="c4c-cart-line"><img src="${escapeHtml(product.image)}" alt="${escapeHtml(product.name)}"><div><h3>${escapeHtml(product.name)}</h3><p>ไซซ์ ${escapeHtml(item.size)}${sizeAdjustment ? ` · เพิ่ม ${formatMoney(sizeAdjustment, product.currency)}` : ""} · จำนวน ${item.quantity}${item.addon && product.addon?.enabled ? ` · ${escapeHtml(product.addon.name || "ริสแบนด์ C4C")}` : ""}</p><p>${formatMoney(unitPrice * item.quantity, product.currency)}</p></div><button class="c4c-cart-remove" type="button" data-remove-index="${index}" aria-label="ลบ ${escapeHtml(product.name)}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6m4-6v6M5 7l1 14h12l1-14M9 7V4h6v3"/></svg></button></article>`; }).join("")}</div><div class="c4c-cart-foot"><span>ยอดรวม</span><strong>${formatMoney(total, currency)}</strong><button class="c4c-cart-checkout" type="button" ${window.C4CStorefrontSettings?.sellingEnabled === false ? "disabled" : ""}>${window.C4CStorefrontSettings?.sellingEnabled === false ? "ร้านปิดรับคำสั่งซื้อ" : "ดำเนินการสั่งซื้อ"}</button></div>`;
     };
     backdrop.addEventListener("click", (event) => {
       if (event.target === backdrop || event.target.closest(".c4c-cart-close")) { close(); return; }

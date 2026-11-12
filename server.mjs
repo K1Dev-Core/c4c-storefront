@@ -219,10 +219,13 @@ async function loadProductConfigFromSource() {
     let [productsResult, setsResult, rowsResult] = await Promise.all([
       admin.from("products").select("handle, name, sku, color, price, currency, available, visible, featured, images, frame_image, side_image, sizes, size_set_id, addon, sort_order").order("sort_order"),
       admin.from("product_size_sets").select("id, name, unit, description, material, fit, care, tags, notes, sort_order").order("sort_order"),
-      admin.from("product_size_set_rows").select("size_set_id, size, chest, length, sort_order").order("sort_order"),
+      admin.from("product_size_set_rows").select("size_set_id, size, chest, length, price_adjustment, sort_order").order("sort_order"),
     ]);
     if (productsResult.error && ["42703", "PGRST204"].includes(productsResult.error.code) && /addon/i.test(`${productsResult.error.message} ${productsResult.error.details || ""}`)) {
       productsResult = await admin.from("products").select("handle, name, sku, color, price, currency, available, visible, featured, images, frame_image, side_image, sizes, size_set_id, sort_order").order("sort_order");
+    }
+    if (rowsResult.error && ["42703", "PGRST204"].includes(rowsResult.error.code) && /price_adjustment/i.test(`${rowsResult.error.message} ${rowsResult.error.details || ""}`)) {
+      rowsResult = await admin.from("product_size_set_rows").select("size_set_id, size, chest, length, sort_order").order("sort_order");
     }
     const catalogErrors = [productsResult.error, setsResult.error, rowsResult.error].filter(Boolean);
     if (catalogErrors.some((error) => error.code === "42P01" || error.code === "PGRST205")) {
@@ -235,7 +238,7 @@ async function loadProductConfigFromSource() {
     const rowsBySet = new Map();
     for (const row of rowsResult.data || []) {
       const rows = rowsBySet.get(row.size_set_id) || [];
-      rows.push({ size: row.size, chest: row.chest, length: row.length });
+      rows.push({ size: row.size, chest: row.chest, length: row.length, priceAdjustment: Number(row.price_adjustment || 0) });
       rowsBySet.set(row.size_set_id, rows);
     }
     return normalize({
@@ -281,7 +284,9 @@ function validateProductConfig(data) {
       size: String(row.size || "").trim().slice(0, 24),
       chest: String(row.chest ?? "").trim().slice(0, 20),
       length: String(row.length ?? "").trim().slice(0, 20),
+      priceAdjustment: Number(row.priceAdjustment || 0),
     })).filter((row) => row.size);
+    if (rows.some((row) => !Number.isFinite(row.priceAdjustment) || row.priceAdjustment < 0 || row.priceAdjustment > 10000000)) throw new Error(`Invalid size price adjustment in ${set.name || "size set"}.`);
     return {
       id,
       name: String(set.name || "").trim().slice(0, 100),
@@ -353,9 +358,14 @@ async function saveProductConfig(data) {
   if (!Array.isArray(data?.sizeSets)) data = { ...data, sizeSets: (await readProductConfig()).sizeSets || [] };
   const config = validateProductConfig(data);
   if (supabaseConfigured()) {
-    const { error: addonColumnError } = await getServiceClient().from("products").select("addon").limit(1);
+    const client = getServiceClient();
+    const { error: addonColumnError } = await client.from("products").select("addon").limit(1);
     if (addonColumnError) throw new Error("ก่อนบันทึกแอดออน ให้รัน supabase/add-product-addon.sql ใน Supabase SQL Editor ก่อน");
-    const { error } = await getServiceClient().rpc("replace_product_catalog", { p_config: config });
+    if (config.sizeSets.some((set) => set.rows.some((row) => row.priceAdjustment > 0))) {
+      const { error: adjustmentColumnError } = await client.from("product_size_set_rows").select("price_adjustment").limit(1);
+      if (adjustmentColumnError) throw new Error("ก่อนบันทึกราคาที่เพิ่มตามไซซ์ ให้รัน supabase/add-size-price-adjustments.sql ใน Supabase SQL Editor ก่อน");
+    }
+    const { error } = await client.rpc("replace_product_catalog", { p_config: config });
     if (error && (error.code === "PGRST202" || error.code === "PGRST205" || error.code === "42883" || error.code === "42P01")) {
       throw new Error("ยังไม่ได้สร้างตารางสินค้าใน Supabase กรุณารันไฟล์ supabase/schema.sql ใน SQL Editor ก่อน");
     }
@@ -814,7 +824,9 @@ async function handleRequest(request, response) {
         if (!product || !product.sizes.includes(item.size) || !Number.isInteger(quantity) || quantity < 1 || quantity > 99) throw new Error("มีสินค้าในตะกร้าที่ไม่พร้อมขาย กรุณาตรวจรายการอีกครั้ง");
         const addon = Boolean(item.addon) && Boolean(product.addon?.enabled);
         const addonPrice = addon ? Number(product.addon.price || 0) : 0;
-        return { handle: product.handle, name: product.name, sku: product.sku, size: item.size, quantity, price: Number(product.price) + addonPrice, addon: addon ? { name: product.addon.name || "ริสแบนด์ C4C", price: addonPrice, image: product.addon.image } : null, image: product.images[0]?.url || "" };
+        const sizeSet = config.sizeSets.find((set) => set.id === product.sizeSetId);
+        const sizePriceAdjustment = Number(sizeSet?.rows.find((row) => row.size === item.size)?.priceAdjustment || 0);
+        return { handle: product.handle, name: product.name, sku: product.sku, size: item.size, quantity, price: Number(product.price) + addonPrice + sizePriceAdjustment, sizePriceAdjustment, addon: addon ? { name: product.addon.name || "ริสแบนด์ C4C", price: addonPrice, image: product.addon.image } : null, image: product.images[0]?.url || "" };
       });
       const total = orderItems.reduce((sum, item) => sum + item.price * item.quantity, 0) + shippingFee;
       let paymentSlipPath = "";

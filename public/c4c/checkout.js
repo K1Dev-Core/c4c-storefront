@@ -4,7 +4,7 @@
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
   const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
   const money = (value, currency = "THB") => new Intl.NumberFormat("th-TH", { style: "currency", currency, maximumFractionDigits: 2 }).format(Number(value) || 0);
-  const state = { products: [], settings: {}, items: [], step: 1, method: "pickup", slip: null, customer: null };
+  const state = { products: [], sizeSets: [], settings: {}, items: [], step: 1, method: "pickup", slip: null, customer: null };
   const catalog = new Map();
 
   function notice(message, good = false) {
@@ -26,7 +26,7 @@
   const cleanItems = () => state.items
     .map((item) => ({ ...item, product: catalog.get(item.handle) }))
     .filter((item) => item.product && Number.isInteger(Number(item.quantity)) && Number(item.quantity) > 0);
-  const itemUnitPrice = (item) => Number(item.product.price) + (item.addon && item.product.addon?.enabled ? Number(item.product.addon.price || 0) : 0);
+  const itemUnitPrice = (item) => { const set = state.sizeSets.find((entry) => entry.id === item.product.sizeSetId); const adjustment = Number(set?.rows.find((row) => row.size === item.size)?.priceAdjustment || 0); return Number(item.product.price) + adjustment + (item.addon && item.product.addon?.enabled ? Number(item.product.addon.price || 0) : 0); };
   const subtotal = () => cleanItems().reduce((sum, item) => sum + itemUnitPrice(item) * Number(item.quantity), 0);
   const shipping = () => state.method === "shipping" ? Number(state.settings.shippingFee || 0) : 0;
   const total = () => subtotal() + shipping();
@@ -268,6 +268,7 @@
       const catalogData = await catalogResponse.json();
       const settingsData = await settingsResponse.json();
       state.products = catalogData.products || [];
+      state.sizeSets = catalogData.sizeSets || [];
       state.settings = settingsData.settings || catalogData.storefront || {};
       state.items = cart().filter((item) => state.products.some((product) => product.handle === item.handle));
       for (const product of state.products) catalog.set(product.handle, product);

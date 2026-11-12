@@ -189,7 +189,7 @@
       $("#size-set-existing").value = set.id;
       form.elements.name.value = set.name;
       form.elements.unit.value = set.unit;
-      form.elements.rows.value = set.rows.map((row) => `${row.size} | ${row.chest} | ${row.length}`).join("\n");
+      form.elements.rows.value = set.rows.map((row) => `${row.size} | ${row.chest} | ${row.length} | ${Number(row.priceAdjustment || 0)}`).join("\n");
       form.elements.tags.value = (set.tags || []).join(", ");
       form.elements.description.value = set.description || "";
       form.elements.material.value = set.material || "";
@@ -210,8 +210,8 @@
     event.preventDefault();
     const form = event.currentTarget;
     const name = form.elements.name.value.trim();
-    const rows = form.elements.rows.value.split(/\r?\n/).map((line) => line.split("|").map((cell) => cell.trim())).filter((cells) => cells[0]).map(([size, chest = "", length = ""]) => ({ size, chest, length }));
-    if (!name || !rows.length) { status("กรอกชื่อชุดและข้อมูลไซซ์อย่างน้อยหนึ่งแถว", true); return; }
+    const rows = form.elements.rows.value.split(/\r?\n/).map((line) => line.split("|").map((cell) => cell.trim())).filter((cells) => cells[0]).map(([size, chest = "", length = "", priceAdjustment = "0"]) => ({ size, chest, length, priceAdjustment: Number(priceAdjustment || 0) }));
+    if (!name || !rows.length || rows.some((row) => !Number.isFinite(row.priceAdjustment) || row.priceAdjustment < 0)) { status("กรอกชื่อชุดและข้อมูลไซซ์ให้ถูกต้อง ราคาเพิ่มต้องเป็นตัวเลขตั้งแต่ 0 บาทขึ้นไป", true); return; }
     const baseId = name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "size-chart";
     let id = state.editingSizeSetId || baseId;
     if (!state.editingSizeSetId && state.sizeSets.some((set) => set.id === id)) id = `${baseId}-${Date.now().toString(36)}`;

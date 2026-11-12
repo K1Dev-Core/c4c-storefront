@@ -250,42 +250,50 @@
         {
           "size": "S",
           "chest": "32",
-          "length": "25"
+          "length": "25",
+          "priceAdjustment": 0
         },
         {
           "size": "M",
           "chest": "36",
-          "length": "27"
+          "length": "27",
+          "priceAdjustment": 0
         },
         {
           "size": "L",
           "chest": "40",
-          "length": "29"
+          "length": "29",
+          "priceAdjustment": 0
         },
         {
           "size": "XL",
           "chest": "44",
-          "length": "31"
+          "length": "31",
+          "priceAdjustment": 0
         },
         {
           "size": "2XL",
           "chest": "48",
-          "length": "32"
+          "length": "32",
+          "priceAdjustment": 30
         },
         {
           "size": "3XL",
           "chest": "52",
-          "length": "33"
+          "length": "33",
+          "priceAdjustment": 30
         },
         {
           "size": "4XL",
           "chest": "54",
-          "length": "34"
+          "length": "34",
+          "priceAdjustment": 30
         },
         {
           "size": "5XL",
           "chest": "56",
-          "length": "35"
+          "length": "35",
+          "priceAdjustment": 30
         }
       ],
       "tags": [],
