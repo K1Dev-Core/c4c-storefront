@@ -43,10 +43,12 @@
     productCatalogLoaded = true;
     productCatalogSettled = true;
   }
-  const catalogGuardStyles = document.createElement("style");
-  catalogGuardStyles.id = "c4c-catalog-guard-styles";
-  catalogGuardStyles.textContent = `.performance-pack__grid-apparel-template-1,.performance-pack__grid-apparel-template-2,.performance-pack__grid-apparel-template-3{visibility:hidden!important}.c4c-catalog-ready .performance-pack__grid-apparel-template-1,.c4c-catalog-ready .performance-pack__grid-apparel-template-2,.c4c-catalog-ready .performance-pack__grid-apparel-template-3{visibility:visible!important}.c4c-catalog-error{position:fixed;inset:var(--top-nav-height,0px) 0 0;z-index:2147482999;display:grid;place-items:center;padding:24px;background:#080808;color:#f2f0e8;font-family:inherit;text-align:center}.c4c-catalog-error[hidden]{display:none}.c4c-catalog-error__panel{width:min(520px,100%);padding:clamp(24px,5vw,48px);border:1px solid #555;background:linear-gradient(145deg,#171717,#090909)}.c4c-catalog-error__panel h1{margin:0 0 12px;font-size:clamp(24px,4vw,36px)}.c4c-catalog-error__panel p{margin:0 0 24px;color:#c9c6bd;line-height:1.7}.c4c-catalog-error__panel button{min-height:48px;padding:10px 24px;border:1px solid #fc44a1;background:#fc44a1;color:#090909;font:inherit;font-weight:700;cursor:pointer}.c4c-catalog-error__panel button:hover{background:#ffb1d6;border-color:#ffb1d6}`;
-  (document.head || document.documentElement).append(catalogGuardStyles);
+  if (!document.getElementById("c4c-catalog-guard-styles")) {
+    const catalogGuardStyles = document.createElement("style");
+    catalogGuardStyles.id = "c4c-catalog-guard-styles";
+    catalogGuardStyles.textContent = `.performance-pack__grid-apparel-template-1,.performance-pack__grid-apparel-template-2,.performance-pack__grid-apparel-template-3{visibility:hidden!important}.c4c-catalog-ready .performance-pack__grid-apparel-template-1,.c4c-catalog-ready .performance-pack__grid-apparel-template-2,.c4c-catalog-ready .performance-pack__grid-apparel-template-3{visibility:visible!important}.c4c-catalog-error{position:fixed;inset:var(--top-nav-height,0px) 0 0;z-index:2147482999;display:grid;place-items:center;padding:24px;background:#080808;color:#f2f0e8;font-family:inherit;text-align:center}.c4c-catalog-error[hidden]{display:none}.c4c-catalog-error__panel{width:min(520px,100%);padding:clamp(24px,5vw,48px);border:1px solid #555;background:linear-gradient(145deg,#171717,#090909)}.c4c-catalog-error__panel h1{margin:0 0 12px;font-size:clamp(24px,4vw,36px)}.c4c-catalog-error__panel p{margin:0 0 24px;color:#c9c6bd;line-height:1.7}.c4c-catalog-error__panel button{min-height:48px;padding:10px 24px;border:1px solid #fc44a1;background:#fc44a1;color:#090909;font:inherit;font-weight:700;cursor:pointer}.c4c-catalog-error__panel button:hover{background:#ffb1d6;border-color:#ffb1d6}`;
+    (document.head || document.documentElement).append(catalogGuardStyles);
+  }
   function showCatalogError() {
     const show = () => {
       if (document.querySelector(".c4c-catalog-error")) return;

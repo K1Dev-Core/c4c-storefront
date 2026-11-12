@@ -7740,6 +7740,7 @@ function cl({ children: e, collection: t }) {
     o = r();
   return i
     ? (0, W.jsxs)(`html`, {
+        suppressHydrationWarning: !0,
         lang: `th`,
         className: y(
           a && `bg-black`,
@@ -7823,6 +7824,7 @@ var ll = t(function () {
               : `Over here, just losing it,<br>the page you're looking for that is.`),
           (s = ``))),
       (0, W.jsxs)(`html`, {
+        suppressHydrationWarning: !0,
         lang: `en`,
         children: [
           (0, W.jsxs)(`head`, {

@@ -654,6 +654,11 @@ async function handleRequest(request, response) {
     return;
   }
 
+  if (url.pathname === "/__manifest" && ["GET", "HEAD"].includes(request.method || "GET")) {
+    sendJson(response, 200, {});
+    return;
+  }
+
   if (url.pathname === "/account" && request.method === "GET") {
     const requestedNext = url.searchParams.has("next") ? sanitizeNextPath(url.searchParams.get("next"), "") : "";
     if (requestedNext && requestedNext !== "/account") {
