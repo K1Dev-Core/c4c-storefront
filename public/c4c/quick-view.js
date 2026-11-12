@@ -201,7 +201,11 @@
     const backdrop = document.createElement("div");
     backdrop.className = "c4c-qv-backdrop";
     backdrop.setAttribute("role", "presentation");
-    const galleryImages = product.gallery?.length ? product.gallery : [{ url: product.image, alt: `${product.name} ด้านหน้า` }];
+    const gallerySource = product.gallery?.length ? product.gallery : [{ url: product.image, alt: `${product.name} ด้านหน้า` }];
+    const modelImageIndex = gallerySource.findIndex((image) => image.url === product.sideImage?.url || /นายแบบ|นางแบบ|model/i.test(`${image.alt || ""} ${image.url || ""}`));
+    const galleryImages = modelImageIndex > 0
+      ? [gallerySource[modelImageIndex], ...gallerySource.filter((_, index) => index !== modelImageIndex)]
+      : gallerySource;
     const gallerySlides = galleryImages.map((image, index) => `<div class="c4c-qv-slide is-loading"><img class="c4c-qv-image" draggable="false" data-src="${escapeHtml(image.url)}" alt="${escapeHtml(image.alt || `${product.name} ภาพที่ ${index + 1}`)}" decoding="async"></div>`).join("");
     const galleryThumbs = galleryImages.map((image, index) => {
       const thumbnailUrl = image.url.replace(/c4c-tee-side-([a-z-]+)\.webp$/, "c4c-tee-side-$1-thumb.webp");
