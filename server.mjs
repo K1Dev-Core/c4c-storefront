@@ -40,6 +40,7 @@ const authCallbackUrl = process.env.AUTH_CALLBACK_URL || (!isProduction ? `http:
 const resendApiKey = (process.env.RESEND_API_KEY || "").trim();
 const resendFromEmail = (process.env.RESEND_FROM_EMAIL || "C4C Store <noreply@store.c4c2026.xyz>").trim();
 const storeBaseUrl = (process.env.STORE_BASE_URL || "https://store.c4c2026.xyz").trim().replace(/\/+$/, "");
+const discordWebhookUrl = (process.env.DISCORD_WEBHOOK_URL || "").trim();
 const SUPABASE_FETCH_TIMEOUT_MS = 12000;
 const bootstrapAdmins = new Set((process.env.SUPABASE_ADMIN_EMAILS || "").split(",").map((email) => email.trim().toLowerCase()).filter(Boolean));
 let serviceClient;
@@ -650,6 +651,118 @@ async function sendOrderNotificationEmail(order, statusOverride) {
   }
 }
 
+const ORDER_STATUS_META = {
+  pending: { label: "รอตรวจสลิป", emoji: "⏳", color: 0xffd27a },
+  paid: { label: "ตรวจสอบแล้ว (ชำระเงินเรียบร้อย)", emoji: "✅", color: 0x67e6a3 },
+  processing: { label: "กำลังจัดเตรียมสินค้า", emoji: "📦", color: 0x58a6ff },
+  shipped: { label: "จัดส่งแล้ว / พร้อมรับสินค้า", emoji: "🚚", color: 0x38bdf8 },
+  completed: { label: "เสร็จสมบูรณ์", emoji: "🎉", color: 0x22c55e },
+  cancelled: { label: "ยกเลิกคำสั่งซื้อ", emoji: "❌", color: 0xff5555 },
+};
+
+function truncateField(text, max = 1000) {
+  const value = String(text ?? "").trim();
+  if (!value) return "—";
+  return value.length > max ? `${value.slice(0, max - 1)}…` : value;
+}
+
+async function sendDiscordOrderLog(eventType, order, meta = {}) {
+  const webhookUrl = (process.env.DISCORD_WEBHOOK_URL || discordWebhookUrl).trim();
+  if (!webhookUrl) return { sent: false, reason: "missing_webhook_url" };
+  try {
+    const status = String(order?.status || "pending").toLowerCase();
+    const statusInfo = ORDER_STATUS_META[status] || { label: status, emoji: "🔔", color: 0xfc44a1 };
+    const isNew = eventType === "created";
+    const orderNum = String(order?.order_number || order?.orderNumber || "C4C-ORDER");
+    const items = Array.isArray(order?.items) ? order.items : [];
+    const itemsText = items.length
+      ? items.map((item, idx) => {
+          const qty = Number(item.quantity || 1);
+          const price = Number(item.price || 0);
+          const lineTotal = (price * qty).toFixed(2);
+          const addon = item.addon?.name ? ` + ${item.addon.name}` : "";
+          return `${idx + 1}. **${item.name || "สินค้า C4C"}** (${item.sku || item.handle || "-"})\n   ไซซ์ \`${item.size || "-"}\` × ${qty}${addon} — **฿${lineTotal}**`;
+        }).join("\n")
+      : "—";
+
+    const isShipping = order?.fulfillment_method === "shipping";
+    const addr = order?.shipping_address || {};
+    const addressText = isShipping
+      ? ([addr.address1, addr.address2, addr.district, addr.province, addr.postalCode].filter(Boolean).join(", ") || "—")
+      : "รับเองที่คณะ (หน้าค่าย C4C คณะวิทยาการคอมพิวเตอร์ มมส)";
+
+    const shippingFee = Number(order?.shipping_fee || 0);
+    const total = Number(order?.total || 0);
+    const totalQty = items.reduce((sum, item) => sum + Number(item.quantity || 1), 0);
+    const prevStatus = meta.previousStatus ? String(meta.previousStatus).toLowerCase() : "";
+    const prevInfo = prevStatus ? (ORDER_STATUS_META[prevStatus] || { label: prevStatus }) : null;
+    const statusText = prevStatus && prevStatus !== status
+      ? `${prevInfo.label} (\`${prevStatus}\`) → **${statusInfo.label}** (\`${status}\`)`
+      : `**${statusInfo.label}** (\`${status}\`)`;
+
+    const slipLink = order?.payment_slip_path && order?.id
+      ? `[เปิดดูสลิปการโอนเงิน](${storeBaseUrl}/api/admin/orders/${encodeURIComponent(order.id)}/slip)`
+      : "ไม่มีสลิป";
+
+    const emailNote = meta.emailResult
+      ? (meta.emailResult.sent ? "✅ ส่งอีเมลสำเร็จ" : meta.emailResult.reason === "skipped" ? "⏭️ ข้ามการส่งอีเมล" : `⚠️ ส่งไม่สำเร็จ (${meta.emailResult.reason || "unknown"})`)
+      : "—";
+
+    const fields = [
+      { name: "หมายเลขคำสั่งซื้อ", value: `\`${orderNum}\``, inline: true },
+      { name: "สถานะ", value: statusText, inline: true },
+      { name: "ยอดรวมทั้งหมด", value: `**฿${total.toFixed(2)}** (${totalQty} ชิ้น · ค่าส่ง ${isShipping && shippingFee > 0 ? `฿${shippingFee.toFixed(2)}` : "ฟรี"})`, inline: true },
+      { name: "ชื่อลูกค้า", value: truncateField(order?.customer_name, 256), inline: true },
+      { name: "อีเมล (Google)", value: truncateField(order?.customer_email, 256), inline: true },
+      { name: "เบอร์โทรศัพท์", value: truncateField(order?.phone, 64), inline: true },
+      { name: "วิธีรับสินค้า", value: isShipping ? "🚚 ส่งไปรษณีย์" : "🏫 รับเองที่คณะ", inline: true },
+      { name: "ช่องทางติดต่ออื่น", value: truncateField(order?.additional_contact, 256), inline: true },
+      { name: "สลิปโอนเงิน", value: slipLink, inline: true },
+      { name: isShipping ? "ที่อยู่จัดส่ง" : "สถานที่รับสินค้า", value: truncateField(addressText, 1000), inline: false },
+      { name: "รายการสินค้า", value: truncateField(itemsText, 1000), inline: false },
+    ];
+
+    if (order?.tracking_number) {
+      fields.push({ name: "เลขพัสดุ (Tracking)", value: `\`${truncateField(order.tracking_number, 200)}\``, inline: true });
+    }
+    if (order?.admin_note) {
+      fields.push({ name: "หมายเหตุแอดมิน", value: truncateField(order.admin_note, 1000), inline: false });
+    }
+    if (!isNew && meta.actorEmail) {
+      fields.push({ name: "ผู้ดำเนินการ (Admin)", value: truncateField(meta.actorEmail, 256), inline: true });
+    }
+    fields.push({ name: "การแจ้งเตือนอีเมล", value: emailNote, inline: true });
+
+    const embed = {
+      title: isNew ? `🛒 สั่งซื้อสำเร็จ · ${orderNum}` : `${statusInfo.emoji} อัปเดตสถานะ · ${orderNum}`,
+      url: `${storeBaseUrl}/admin?tab=orders`,
+      color: isNew ? 0xfc44a1 : statusInfo.color,
+      fields,
+      footer: { text: `C4C Store · Order ID: ${order?.id || "-"}` },
+      timestamp: new Date().toISOString(),
+    };
+
+    const res = await fetch(webhookUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        username: "C4C Store Logs",
+        embeds: [embed],
+      }),
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) {
+      const text = await res.text().catch(() => "");
+      console.warn(`Discord webhook failed (${res.status}):`, text.slice(0, 200));
+      return { sent: false, reason: `HTTP ${res.status}` };
+    }
+    return { sent: true };
+  } catch (error) {
+    console.warn("Discord webhook exception:", error instanceof Error ? error.message : error);
+    return { sent: false, reason: error instanceof Error ? error.message : "network_error" };
+  }
+}
+
 async function readLocalOrders() {
   try { const orders = JSON.parse(await readFile(ordersPath, "utf8")); return Array.isArray(orders) ? orders : []; }
   catch (error) { if (error?.code === "ENOENT") return []; throw error; }
@@ -1055,6 +1168,7 @@ async function handleRequest(request, response) {
         await saveLocalOrders(orders);
       }
       const emailResult = await sendOrderNotificationEmail(order, "pending");
+      await sendDiscordOrderLog("created", order, { emailResult });
       sendJson(response, 201, { ok: true, order: { id: order.id, orderNumber: order.order_number, status: order.status, total: order.total, currency: order.currency }, email: emailResult });
     } catch (error) { console.error("Order creation failed:", error); sendJson(response, 400, { error: error instanceof Error ? error.message : "บันทึกคำสั่งซื้อไม่สำเร็จ" }); }
     return;
@@ -1062,14 +1176,14 @@ async function handleRequest(request, response) {
 
   if (url.pathname.startsWith("/api/admin/")) {
     if (url.pathname === "/api/admin/users" && !supabaseConfigured()) { sendJson(response, 503, { error: "ต้องตั้งค่า Supabase ก่อนจัดการ role ผู้ใช้" }); return; }
-    let adminAccess;
-    try { adminAccess = await hasAdminAccess(request, response); }
+    let adminUser = null;
+    try { adminUser = await currentAuthUser(request, response); }
     catch (error) {
       console.error("Admin authentication check failed:", error);
       sendJson(response, 503, { error: "ตรวจสอบสิทธิ์แอดมินกับ Supabase ไม่สำเร็จ การบันทึกยังไม่เกิดขึ้น กรุณาลองอีกครั้ง" });
       return;
     }
-    if (!adminAccess) { sendJson(response, 403, { error: "ต้องเข้าสู่ระบบด้วยบัญชีแอดมินก่อน" }); return; }
+    if (adminUser?.role !== "admin") { sendJson(response, 403, { error: "ต้องเข้าสู่ระบบด้วยบัญชีแอดมินก่อน" }); return; }
     if (url.pathname === "/api/admin/storefront" && request.method === "GET") {
       try { sendJson(response, 200, { settings: await readStorefrontSettings() }); }
       catch (error) { sendJson(response, 500, { error: error instanceof Error ? error.message : "อ่านค่าหน้าร้านไม่สำเร็จ" }); }
@@ -1117,17 +1231,21 @@ async function handleRequest(request, response) {
         if (!allowedStatuses.includes(payload.status)) throw new Error("สถานะคำสั่งซื้อไม่ถูกต้อง");
         const patch = { status: payload.status, tracking_number: String(payload.trackingNumber || "").trim().slice(0, 120), admin_note: String(payload.adminNote || "").trim().slice(0, 1000), updated_at: new Date().toISOString() };
         let data;
+        let previousStatus = "";
         if (supabaseConfigured()) {
+          const { data: existing } = await getServiceClient().from("orders").select("status").eq("id", orderUpdate[1]).maybeSingle();
+          previousStatus = existing?.status || "";
           const { data: updated, error } = await getServiceClient().from("orders").update(patch).eq("id", orderUpdate[1]).select("*").maybeSingle();
           if (error) throw error;
           data = updated;
         } else {
           const orders = await readLocalOrders();
           const index = orders.findIndex((order) => order.id === orderUpdate[1]);
-          if (index >= 0) { orders[index] = { ...orders[index], ...patch }; await saveLocalOrders(orders); data = orders[index]; }
+          if (index >= 0) { previousStatus = orders[index].status || ""; orders[index] = { ...orders[index], ...patch }; await saveLocalOrders(orders); data = orders[index]; }
         }
         if (!data) { sendJson(response, 404, { error: "ไม่พบคำสั่งซื้อ" }); return; }
         const emailResult = payload.sendEmail === false ? { sent: false, reason: "skipped" } : await sendOrderNotificationEmail(data, data.status);
+        await sendDiscordOrderLog("status_updated", data, { previousStatus, actorEmail: adminUser?.email || "", emailResult });
         sendJson(response, 200, { ok: true, order: data, email: emailResult });
       } catch (error) { sendJson(response, 400, { error: error instanceof Error ? error.message : "อัปเดตคำสั่งซื้อไม่สำเร็จ" }); }
       return;
