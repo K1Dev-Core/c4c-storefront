@@ -1399,8 +1399,15 @@ async function handleRequest(request, response) {
       return;
     }
 
-    response.writeHead(404, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
-    response.end(JSON.stringify({ error: "ไม่พบหน้าที่ต้องการ" }));
+    if (url.pathname.startsWith("/api/") || (!String(request.headers.accept || "").includes("text/html") && String(request.headers.accept || "").includes("application/json"))) {
+      response.writeHead(404, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
+      response.end(request.method === "HEAD" ? undefined : JSON.stringify({ error: "ไม่พบหน้าที่ต้องการ" }));
+      return;
+    }
+
+    const notFoundHtml = Buffer.from(localNotFoundPage());
+    response.writeHead(404, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "content-length": notFoundHtml.length });
+    response.end(request.method === "HEAD" ? undefined : notFoundHtml);
   } catch (error) {
     console.error("Bundle runner request failed:", error);
     response.writeHead(502, { "content-type": "text/plain; charset=utf-8" });
