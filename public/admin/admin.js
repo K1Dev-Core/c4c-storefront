@@ -246,8 +246,27 @@
     const address = order.shipping_address || {};
     const lines = (order.items || []).map((item) => `<div class="item-line"><span><strong>${esc(item.name)}</strong><span class="secondary">${esc(item.sku || item.handle)} · ไซซ์ ${esc(item.size)}${item.addon?.name ? ` · ${esc(item.addon.name)}` : ""} · ${item.quantity} ชิ้น</span></span><strong>${money(Number(item.price) * Number(item.quantity), order.currency)}</strong></div>`).join("");
     const fulfillment = order.fulfillment_method === "shipping" ? "ส่งไปรษณีย์" : "รับเองที่คณะ";
-    const slip = order.payment_slip_path ? `<a class="table-action" href="/api/admin/orders/${encodeURIComponent(order.id)}/slip" target="_blank" rel="noopener">เปิดดูสลิป ↗</a>` : "ยังไม่มีสลิป";
-    $("#order-detail").innerHTML = `<div class="dialog-head"><div><p class="eyebrow">ORDER DETAILS / ${esc(order.order_number || "")}</p><h2>${esc(order.customer_name || "คำสั่งซื้อ")}</h2></div><button class="icon-button" id="close-order" aria-label="ปิด">×</button></div><div class="order-detail"><div class="detail-grid"><div class="detail-block"><small>อีเมล</small><p>${esc(order.customer_email)}</p></div><div class="detail-block"><small>เบอร์โทรศัพท์</small><p>${esc(order.phone || "—")}</p></div><div class="detail-block"><small>วิธีรับสินค้า</small><p>${fulfillment} · ค่าส่ง ${money(order.shipping_fee || 0, order.currency)}</p></div><div class="detail-block"><small>วันที่สั่งซื้อ</small><p>${date(order.created_at)}</p></div><div class="detail-block detail-wide"><small>ที่อยู่จัดส่ง</small><p>${[address.address1, address.address2, address.district, address.province, address.postalCode].filter(Boolean).map(esc).join(", ") || "—"}</p></div><div class="detail-block"><small>ช่องทางติดต่ออื่น</small><p>${esc(order.additional_contact || "—")}</p></div><div class="detail-block"><small>หลักฐานการชำระเงิน</small><p>${slip}</p></div><div class="detail-block"><small>ยอดรวม</small><p><strong>${money(order.total, order.currency)}</strong></p></div><div class="detail-block detail-wide"><small>รายการสินค้า</small><div class="item-list">${lines || "ไม่มีรายการสินค้า"}</div></div></div><div class="order-edit"><label class="field">สถานะ<select id="edit-order-status">${Object.entries(labels).map(([value, label]) => `<option value="${value}" ${order.status === value ? "selected" : ""}>${label}</option>`).join("")}</select></label><label class="field">เลขพัสดุ<input id="edit-order-tracking" value="${esc(order.tracking_number || "")}" maxlength="120"></label><label class="field detail-wide">บันทึกสำหรับแอดมิน (แสดงในอีเมลเมื่อยกเลิกหรือแจ้งนัดรับ)<textarea id="edit-order-note" rows="2" maxlength="1000">${esc(order.admin_note || "")}</textarea></label><label class="check-field detail-wide" style="margin-top:4px"><input type="checkbox" id="edit-order-send-email" checked> ส่งอีเมลแจ้งอัปเดตสถานะไปยัง ${esc(order.customer_email)}</label></div><div class="dialog-actions"><span></span><button type="button" id="save-order" class="pink-button">บันทึกคำสั่งซื้อ</button></div></div>`;
+    const slipUrl = order.payment_slip_path ? `/api/admin/orders/${encodeURIComponent(order.id)}/slip` : "";
+    const slip = slipUrl
+      ? `<div class="slip-preview-wrap">
+          <button type="button" class="slip-preview-trigger" data-slip-preview="${esc(slipUrl)}" data-slip-order="${esc(order.order_number || "")}" title="คลิกเพื่อดูภาพขนาดเต็ม">
+            <img src="${esc(slipUrl)}" alt="สลิปโอนเงินคำสั่งซื้อ ${esc(order.order_number || "")}" loading="lazy">
+            <span class="slip-preview-badge">คลิกดูภาพเต็ม ⤢</span>
+          </button>
+          <div class="slip-preview-actions">
+            <button type="button" class="table-action" data-slip-preview="${esc(slipUrl)}" data-slip-order="${esc(order.order_number || "")}">ดูภาพเต็ม</button>
+            <a class="table-action" href="${esc(slipUrl)}" target="_blank" rel="noopener">เปิดแท็บใหม่ ↗</a>
+          </div>
+        </div>`
+      : "ยังไม่มีสลิป";
+    $("#order-detail").innerHTML = `<div class="dialog-head"><div><p class="eyebrow">ORDER DETAILS / ${esc(order.order_number || "")}</p><h2>${esc(order.customer_name || "คำสั่งซื้อ")}</h2></div><button class="icon-button" id="close-order" aria-label="ปิด">×</button></div><div class="order-detail"><div class="detail-grid"><div class="detail-block"><small>อีเมล</small><p>${esc(order.customer_email)}</p></div><div class="detail-block"><small>เบอร์โทรศัพท์</small><p>${esc(order.phone || "—")}</p></div><div class="detail-block"><small>วิธีรับสินค้า</small><p>${fulfillment} · ค่าส่ง ${money(order.shipping_fee || 0, order.currency)}</p></div><div class="detail-block"><small>วันที่สั่งซื้อ</small><p>${date(order.created_at)}</p></div><div class="detail-block detail-wide"><small>ที่อยู่จัดส่ง</small><p>${[address.address1, address.address2, address.district, address.province, address.postalCode].filter(Boolean).map(esc).join(", ") || "—"}</p></div><div class="detail-block"><small>ช่องทางติดต่ออื่น</small><p>${esc(order.additional_contact || "—")}</p></div><div class="detail-block"><small>หลักฐานการชำระเงิน</small>${slipUrl ? slip : `<p>${slip}</p>`}</div><div class="detail-block"><small>ยอดรวม</small><p><strong>${money(order.total, order.currency)}</strong></p></div><div class="detail-block detail-wide"><small>รายการสินค้า</small><div class="item-list">${lines || "ไม่มีรายการสินค้า"}</div></div></div><div class="order-edit"><label class="field">สถานะ<select id="edit-order-status">${Object.entries(labels).map(([value, label]) => `<option value="${value}" ${order.status === value ? "selected" : ""}>${label}</option>`).join("")}</select></label><label class="field">เลขพัสดุ<input id="edit-order-tracking" value="${esc(order.tracking_number || "")}" maxlength="120"></label><label class="field detail-wide">บันทึกสำหรับแอดมิน (แสดงในอีเมลเมื่อยกเลิกหรือแจ้งนัดรับ)<textarea id="edit-order-note" rows="2" maxlength="1000">${esc(order.admin_note || "")}</textarea></label><label class="check-field detail-wide" style="margin-top:4px"><input type="checkbox" id="edit-order-send-email" checked> ส่งอีเมลแจ้งอัปเดตสถานะไปยัง ${esc(order.customer_email)}</label></div><div class="dialog-actions"><span></span><button type="button" id="save-order" class="pink-button">บันทึกคำสั่งซื้อ</button></div></div>`;
+    const previewImg = $(".slip-preview-trigger img", $("#order-detail"));
+    if (previewImg) {
+      previewImg.addEventListener("error", () => {
+        const trigger = previewImg.closest(".slip-preview-trigger");
+        if (trigger) trigger.outerHTML = `<p class="slip-preview-error">โหลดภาพพรีวิวไม่สำเร็จ กดเปิดแท็บใหม่ด้านล่างเพื่อดูสลิป</p>`;
+      });
+    }
     $("#order-dialog").showModal();
     $("#close-order").addEventListener("click", () => $("#order-dialog").close());
     $("#save-order").addEventListener("click", async () => {
@@ -308,6 +327,16 @@
     catch (error) { status(error.message, true); }
   });
   document.addEventListener("click", (event) => {
+    const slipTrigger = event.target.closest("[data-slip-preview]");
+    if (slipTrigger) {
+      const url = slipTrigger.dataset.slipPreview;
+      const orderNo = slipTrigger.dataset.slipOrder;
+      $("#slip-lightbox-title").textContent = orderNo ? `สลิปโอนเงิน · ${orderNo}` : "หลักฐานการชำระเงิน";
+      $("#slip-lightbox-img").src = url;
+      $("#slip-lightbox-open").href = url;
+      $("#slip-lightbox").showModal();
+      return;
+    }
     const edit = event.target.closest("[data-product-edit]"); if (edit) openProduct(state.products.find((item) => item.handle === edit.dataset.productEdit));
     const orderButton = event.target.closest("[data-order-open]"); const orderRowEl = event.target.closest("[data-order-id]");
     const order = state.orders.find((item) => item.id === (orderButton?.dataset.orderOpen || orderRowEl?.dataset.orderId)); if (order) openOrder(order);
@@ -318,6 +347,8 @@
     }
   });
   $("#order-dialog").addEventListener("click", (event) => { if (event.target === $("#order-dialog")) $("#order-dialog").close(); });
+  $("#slip-lightbox-close").addEventListener("click", () => $("#slip-lightbox").close());
+  $("#slip-lightbox").addEventListener("click", (event) => { if (event.target === $("#slip-lightbox")) $("#slip-lightbox").close(); });
   renderIcons();
   const initialTab = new URLSearchParams(location.search).get("tab");
   if (initialTab && $(`#view-${initialTab}`)) switchView(initialTab);
