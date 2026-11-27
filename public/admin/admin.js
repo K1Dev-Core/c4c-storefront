@@ -282,14 +282,210 @@
       } catch (error) { status(error.message, true); }
     });
   }
-  function exportOrders() {
-    const columns = ["เลขคำสั่งซื้อ", "วันที่", "ชื่อลูกค้า", "อีเมล", "โทรศัพท์", "ที่อยู่", "สินค้า", "จำนวน", "ยอดรวม", "สกุลเงิน", "สถานะ", "เลขพัสดุ"];
-    const rows = state.orders.map((order) => {
-      const address = order.shipping_address || {};
-      return [order.order_number, date(order.created_at), order.customer_name, order.customer_email, order.phone, [address.address1, address.address2, address.district, address.province, address.postalCode].filter(Boolean).join(" "), (order.items || []).map((item) => `${item.name} (${item.size})`).join("; "), (order.items || []).reduce((sum, item) => sum + Number(item.quantity), 0), order.total, order.currency, labels[order.status] || order.status, order.tracking_number || ""];
+  const sheetState = { tab: "orders", sortKey: "created_at", sortDir: "desc" };
+  const sheetOrderColumns = [
+    { key: "order_number", label: "เลขคำสั่งซื้อ" },
+    { key: "created_at", label: "วันที่สั่งซื้อ", format: (v) => date(v) },
+    { key: "status_label", label: "สถานะ", rawHtml: (row) => `<span class="status-tag ${esc(row.status)}">${esc(row.status_label)}</span>` },
+    { key: "customer_name", label: "ชื่อลูกค้า" },
+    { key: "customer_email", label: "อีเมล (Google)" },
+    { key: "phone", label: "โทรศัพท์" },
+    { key: "additional_contact", label: "ช่องทางติดต่ออื่น" },
+    { key: "fulfillment_label", label: "วิธีรับสินค้า" },
+    { key: "address_text", label: "ที่อยู่จัดส่ง", wrap: true },
+    { key: "items_text", label: "รายการสินค้า (ไซซ์ / ของแถม)", wrap: true },
+    { key: "qty", label: "จำนวน (ชิ้น)", num: true },
+    { key: "shipping_fee", label: "ค่าส่ง (฿)", num: true, format: (v) => Number(v || 0).toFixed(2) },
+    { key: "total", label: "ยอดรวม (฿)", num: true, format: (v) => Number(v || 0).toFixed(2) },
+    { key: "tracking_number", label: "เลขพัสดุ" },
+    { key: "admin_note", label: "หมายเหตุแอดมิน", wrap: true },
+  ];
+  const sheetSummaryColumns = [
+    { key: "name", label: "ชื่อสินค้า" },
+    { key: "sku", label: "SKU" },
+    { key: "size", label: "ไซซ์" },
+    { key: "addon", label: "ของแถม / แอดออน" },
+    { key: "qty", label: "จำนวนรวม (ชิ้น)", num: true },
+    { key: "revenue", label: "ยอดรวมสินค้า (฿)", num: true, format: (v) => Number(v || 0).toFixed(2) },
+  ];
+
+  function buildSheetOrderRows() {
+    const query = ($("#sheet-search")?.value || "").trim().toLowerCase();
+    const statusFilter = $("#sheet-status")?.value || "";
+    const methodFilter = $("#sheet-method")?.value || "";
+    const rows = state.orders
+      .filter((order) => {
+        if (statusFilter && order.status !== statusFilter) return false;
+        if (methodFilter && (order.fulfillment_method === "shipping" ? "shipping" : "pickup") !== methodFilter) return false;
+        return true;
+      })
+      .map((order) => {
+        const addr = order.shipping_address || {};
+        const isShipping = order.fulfillment_method === "shipping";
+        const addressText = isShipping ? [addr.address1, addr.address2, addr.district, addr.province, addr.postalCode].filter(Boolean).join(", ") : "รับเองที่คณะ";
+        const items = Array.isArray(order.items) ? order.items : [];
+        const itemsText = items.map((item) => `${item.name} [${item.size}] ×${item.quantity}${item.addon?.name ? ` (+${item.addon.name})` : ""}`).join(" | ");
+        const qty = items.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
+        return {
+          id: order.id,
+          order_number: order.order_number || "",
+          created_at: order.created_at || "",
+          status: order.status || "pending",
+          status_label: labels[order.status] || order.status || "",
+          customer_name: order.customer_name || "",
+          customer_email: order.customer_email || "",
+          phone: order.phone || "",
+          additional_contact: order.additional_contact || "",
+          fulfillment_method: isShipping ? "shipping" : "pickup",
+          fulfillment_label: isShipping ? "ส่งไปรษณีย์" : "รับเองที่คณะ",
+          address_text: addressText,
+          items_text: itemsText,
+          items,
+          qty,
+          shipping_fee: Number(order.shipping_fee || 0),
+          total: Number(order.total || 0),
+          tracking_number: order.tracking_number || "",
+          admin_note: order.admin_note || "",
+        };
+      })
+      .filter((row) => !query || Object.values(row).some((val) => typeof val !== "object" && String(val).toLowerCase().includes(query)));
+    return rows;
+  }
+
+  function buildSheetSummaryRows(orderRows) {
+    const map = new Map();
+    for (const row of orderRows) {
+      for (const item of row.items || []) {
+        const addonName = item.addon?.name || "—";
+        const key = `${item.name || ""}|${item.sku || ""}|${item.size || ""}|${addonName}`;
+        const existing = map.get(key) || { name: item.name || "สินค้า C4C", sku: item.sku || item.handle || "—", size: item.size || "—", addon: addonName, qty: 0, revenue: 0 };
+        const qty = Number(item.quantity || 0);
+        existing.qty += qty;
+        existing.revenue += Number(item.price || 0) * qty;
+        map.set(key, existing);
+      }
+    }
+    return [...map.values()];
+  }
+
+  function sortSheetRows(rows, columns) {
+    const col = columns.find((c) => c.key === sheetState.sortKey);
+    if (!col) return rows;
+    const dir = sheetState.sortDir === "asc" ? 1 : -1;
+    return [...rows].sort((a, b) => {
+      const av = a[col.key];
+      const bv = b[col.key];
+      if (col.num) return (Number(av || 0) - Number(bv || 0)) * dir;
+      return String(av ?? "").localeCompare(String(bv ?? ""), "th", { numeric: true, sensitivity: "base" }) * dir;
     });
-    const csv = [columns, ...rows].map((row) => row.map((cell) => `"${String(cell ?? "").replaceAll('"', '""')}"`).join(",")).join("\r\n");
-    const link = document.createElement("a"); link.href = URL.createObjectURL(new Blob(["\ufeff", csv], { type: "text/csv;charset=utf-8" })); link.download = `c4c-orders-${new Date().toISOString().slice(0, 10)}.csv`; link.click(); URL.revokeObjectURL(link.href);
+  }
+
+  function renderSheet() {
+    const orderRows = buildSheetOrderRows();
+    const isOrdersTab = sheetState.tab === "orders";
+    const columns = isOrdersTab ? sheetOrderColumns : sheetSummaryColumns;
+    const rawRows = isOrdersTab ? orderRows : buildSheetSummaryRows(orderRows);
+    const rows = sortSheetRows(rawRows, columns);
+
+    const totalOrders = orderRows.length;
+    const totalPieces = orderRows.reduce((sum, r) => sum + r.qty, 0);
+    const totalAmount = orderRows.reduce((sum, r) => sum + r.total, 0);
+    $("#sheet-summary-bar").innerHTML = `<span>แสดง <strong>${rows.length}</strong> แถว (${totalOrders} คำสั่งซื้อ)</span><span>จำนวนสินค้ารวม <strong>${totalPieces}</strong> ชิ้น</span><span>ยอดรวมที่กรอง <b>${money(totalAmount)}</b></span><span style="margin-left:auto">คลิกหัวคอลัมน์เพื่อเรียงลำดับ ↑↓</span>`;
+
+    if (!rows.length) {
+      $("#sheet-table-wrap").innerHTML = `<div class="empty-state">ไม่พบข้อมูลตามตัวกรองที่เลือก</div>`;
+      return;
+    }
+
+    const head = columns.map((col) => {
+      const active = sheetState.sortKey === col.key;
+      const ind = active ? (sheetState.sortDir === "asc" ? "▲" : "▼") : "⇅";
+      return `<th class="sortable" data-sort-key="${esc(col.key)}">${esc(col.label)}<span class="sort-ind" style="opacity:${active ? 1 : 0.35}">${ind}</span></th>`;
+    }).join("");
+
+    const body = rows.map((row) => `<tr ${row.id ? `data-order-id="${esc(row.id)}" style="cursor:pointer"` : ""}>${columns.map((col) => {
+      const cls = [col.num ? "num" : "", col.wrap ? "wrap-cell" : ""].filter(Boolean).join(" ");
+      const content = col.rawHtml ? col.rawHtml(row) : esc(col.format ? col.format(row[col.key]) : (row[col.key] === "" || row[col.key] == null ? "—" : row[col.key]));
+      const title = col.rawHtml ? esc(row[col.key] ?? "") : esc(col.format ? col.format(row[col.key]) : (row[col.key] ?? ""));
+      return `<td${cls ? ` class="${cls}"` : ""} title="${title}">${content}</td>`;
+    }).join("")}</tr>`).join("");
+
+    $("#sheet-table-wrap").innerHTML = `<table class="sheet-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
+  }
+
+  function exportSheetCsv() {
+    const orderRows = buildSheetOrderRows();
+    const isOrdersTab = sheetState.tab === "orders";
+    const columns = isOrdersTab ? sheetOrderColumns : sheetSummaryColumns;
+    const rows = sortSheetRows(isOrdersTab ? orderRows : buildSheetSummaryRows(orderRows), columns);
+    const header = columns.map((c) => c.label);
+    const dataRows = rows.map((row) => columns.map((c) => (c.format ? c.format(row[c.key]) : (row[c.key] ?? ""))));
+    const csv = [header, ...dataRows].map((r) => r.map((cell) => `"${String(cell ?? "").replaceAll('"', '""')}"`).join(",")).join("\r\n");
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob(["\ufeff", csv], { type: "text/csv;charset=utf-8" }));
+    link.download = `c4c-${isOrdersTab ? "orders" : "summary"}-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    URL.revokeObjectURL(link.href);
+    status("ดาวน์โหลดไฟล์ CSV แล้ว");
+  }
+
+  function exportSheetXlsx() {
+    if (typeof window.XLSX === "undefined") {
+      status("ไลบรารี Excel กำลังโหลด กรุณาลองอีกครั้งในสักครู่", true);
+      return;
+    }
+    const orderRows = sortSheetRows(buildSheetOrderRows(), sheetOrderColumns);
+    const summaryRows = buildSheetSummaryRows(orderRows).sort((a, b) => a.name.localeCompare(b.name, "th") || a.size.localeCompare(b.size, "th"));
+    const wb = window.XLSX.utils.book_new();
+
+    const ordersSheetData = [
+      sheetOrderColumns.map((c) => c.label),
+      ...orderRows.map((row) => sheetOrderColumns.map((c) => (c.num ? Number(row[c.key] || 0) : (c.format ? c.format(row[c.key]) : (row[c.key] ?? ""))))),
+    ];
+    const wsOrders = window.XLSX.utils.aoa_to_sheet(ordersSheetData);
+    wsOrders["!cols"] = sheetOrderColumns.map((c, idx) => ({
+      wch: Math.min(44, Math.max(c.label.length + 4, ...ordersSheetData.slice(1).map((r) => String(r[idx] ?? "").length + 2))),
+    }));
+    window.XLSX.utils.book_append_sheet(wb, wsOrders, "คำสั่งซื้อทั้งหมด");
+
+    const summarySheetData = [
+      sheetSummaryColumns.map((c) => c.label),
+      ...summaryRows.map((row) => sheetSummaryColumns.map((c) => (c.num ? Number(row[c.key] || 0) : (row[c.key] ?? "")))),
+    ];
+    const wsSummary = window.XLSX.utils.aoa_to_sheet(summarySheetData);
+    wsSummary["!cols"] = sheetSummaryColumns.map((c, idx) => ({
+      wch: Math.min(40, Math.max(c.label.length + 4, ...summarySheetData.slice(1).map((r) => String(r[idx] ?? "").length + 2))),
+    }));
+    window.XLSX.utils.book_append_sheet(wb, wsSummary, "สรุปสินค้าและไซซ์");
+
+    window.XLSX.writeFile(wb, `c4c-orders-${new Date().toISOString().slice(0, 10)}.xlsx`);
+    status("ดาวน์โหลดไฟล์ Excel (.xlsx) ที่มี 2 ชีตเรียบร้อยแล้ว");
+  }
+
+  async function copySheetTsv() {
+    const orderRows = buildSheetOrderRows();
+    const isOrdersTab = sheetState.tab === "orders";
+    const columns = isOrdersTab ? sheetOrderColumns : sheetSummaryColumns;
+    const rows = sortSheetRows(isOrdersTab ? orderRows : buildSheetSummaryRows(orderRows), columns);
+    const lines = [
+      columns.map((c) => c.label).join("\t"),
+      ...rows.map((row) => columns.map((c) => String(c.format ? c.format(row[c.key]) : (row[c.key] ?? "")).replace(/[\t\r\n]+/g, " ")).join("\t")),
+    ];
+    try {
+      await navigator.clipboard.writeText(lines.join("\n"));
+      status("คัดลอกตารางแล้ว กด Ctrl+V / Cmd+V วางลง Google Sheets หรือ Excel ได้เลย");
+    } catch {
+      status("คัดลอกไม่สำเร็จ กรุณาใช้ปุ่มดาวน์โหลด Excel หรือ CSV แทน", true);
+    }
+  }
+
+  function openSheetDialog() {
+    $("#sheet-search").value = $("#order-search")?.value || "";
+    $("#sheet-status").value = $("#order-status-filter")?.value || "";
+    $("#sheet-method").value = "";
+    renderSheet();
+    $("#sheet-dialog").showModal();
+    renderIcons($("#sheet-dialog"));
   }
 
   $$(".nav-item").forEach((button) => button.addEventListener("click", () => switchView(button.dataset.view)));
@@ -306,7 +502,30 @@
   $("#order-status-filter").addEventListener("change", renderOrders);
   $("#reload-users").addEventListener("click", loadUsers);
   $("#reload-orders").addEventListener("click", loadOrders);
-  $("#export-orders").addEventListener("click", exportOrders);
+  $("#open-sheet").addEventListener("click", openSheetDialog);
+  $("#close-sheet").addEventListener("click", () => $("#sheet-dialog").close());
+  $("#sheet-dialog").addEventListener("click", (event) => { if (event.target === $("#sheet-dialog")) $("#sheet-dialog").close(); });
+  $("#sheet-search").addEventListener("input", renderSheet);
+  $("#sheet-status").addEventListener("change", renderSheet);
+  $("#sheet-method").addEventListener("change", renderSheet);
+  $("#sheet-download-csv").addEventListener("click", exportSheetCsv);
+  $("#sheet-download-xlsx").addEventListener("click", exportSheetXlsx);
+  $("#sheet-copy").addEventListener("click", copySheetTsv);
+  $$("[data-sheet-tab]").forEach((btn) => btn.addEventListener("click", () => {
+    sheetState.tab = btn.dataset.sheetTab;
+    sheetState.sortKey = sheetState.tab === "orders" ? "created_at" : "qty";
+    sheetState.sortDir = "desc";
+    $$("[data-sheet-tab]").forEach((b) => b.classList.toggle("active", b === btn));
+    renderSheet();
+  }));
+  $("#sheet-table-wrap").addEventListener("click", (event) => {
+    const th = event.target.closest("th[data-sort-key]");
+    if (!th) return;
+    const key = th.dataset.sortKey;
+    if (sheetState.sortKey === key) sheetState.sortDir = sheetState.sortDir === "asc" ? "desc" : "asc";
+    else { sheetState.sortKey = key; sheetState.sortDir = "asc"; }
+    renderSheet();
+  });
   $("#add-product").addEventListener("click", () => openProduct());
   $("#manage-size-sets").addEventListener("click", () => openSizeSet());
   $("#new-size-set").addEventListener("click", () => openSizeSet());
