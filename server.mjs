@@ -41,7 +41,8 @@ const resendApiKey = (process.env.RESEND_API_KEY || "").trim();
 const resendFromEmail = (process.env.RESEND_FROM_EMAIL || "C4C Store <noreply@store.c4c2026.xyz>").trim();
 const storeBaseUrl = (process.env.STORE_BASE_URL || "https://store.c4c2026.xyz").trim().replace(/\/+$/, "");
 const discordWebhookUrl = (process.env.DISCORD_WEBHOOK_URL || "").trim();
-const SUPABASE_FETCH_TIMEOUT_MS = 12000;
+const SUPABASE_FETCH_TIMEOUT_MS = 8000;
+const CATALOG_CACHE_TTL_MS = 30000;
 const bootstrapAdmins = new Set((process.env.SUPABASE_ADMIN_EMAILS || "").split(",").map((email) => email.trim().toLowerCase()).filter(Boolean));
 let serviceClient;
 let paymentSlipBucketReady;
@@ -52,6 +53,7 @@ let productCatalogRequest;
 let storefrontSettingsCache;
 let storefrontSettingsCacheUntil = 0;
 let storefrontSettingsRequest;
+let cachedIndexHtml;
 const storefrontEventClients = new Set();
 const mime = {
   ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8",
@@ -300,7 +302,7 @@ async function readProductConfig() {
   productCatalogRequest = loadProductConfigFromSource();
   try {
     productCatalogCache = await productCatalogRequest;
-    productCatalogCacheUntil = Date.now() + 5000;
+    productCatalogCacheUntil = Date.now() + CATALOG_CACHE_TTL_MS;
     return productCatalogCache;
   } finally {
     productCatalogRequest = null;
@@ -456,7 +458,7 @@ async function readStorefrontSettings() {
   storefrontSettingsRequest = loadStorefrontSettingsFromSource();
   try {
     storefrontSettingsCache = await storefrontSettingsRequest;
-    storefrontSettingsCacheUntil = Date.now() + 5000;
+    storefrontSettingsCacheUntil = Date.now() + CATALOG_CACHE_TTL_MS;
     return storefrontSettingsCache;
   } finally {
     storefrontSettingsRequest = null;
@@ -637,6 +639,7 @@ async function sendOrderNotificationEmail(order, statusOverride) {
         subject,
         html,
       }),
+      signal: AbortSignal.timeout(8000),
     });
     const body = await res.json().catch(() => ({}));
     if (!res.ok) {
@@ -821,9 +824,9 @@ function graphProduct(product) {
   };
 }
 
-function sendJson(response, status, data) {
+function sendJson(response, status, data, cacheControl = "no-store, max-age=0") {
   const body = JSON.stringify(data);
-  response.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store, max-age=0", "content-length": Buffer.byteLength(body) });
+  response.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": cacheControl, "content-length": Buffer.byteLength(body) });
   response.end(body);
 }
 
@@ -887,7 +890,7 @@ async function handleRequest(request, response) {
   }
 
   if (url.pathname === "/__manifest" && ["GET", "HEAD"].includes(request.method || "GET")) {
-    sendJson(response, 200, {});
+    sendJson(response, 200, {}, "public, max-age=3600, s-maxage=3600");
     return;
   }
 
@@ -1078,18 +1081,29 @@ async function handleRequest(request, response) {
   }
 
   if (url.pathname === "/api/products" && request.method === "GET") {
-    try { sendJson(response, 200, { ...await readProductConfig(), storefront: await readStorefrontSettings() }); }
+    try {
+      const [config, storefront] = await Promise.all([readProductConfig(), readStorefrontSettings()]);
+      sendJson(response, 200, { ...config, storefront }, "public, max-age=0, s-maxage=30, stale-while-revalidate=120");
+    }
     catch (error) { console.error("Product config read failed:", error); sendJson(response, 500, { error: "อ่าน config สินค้าไม่สำเร็จ" }); }
     return;
   }
 
   if (url.pathname === "/api/storefront" && request.method === "GET") {
-    try { sendJson(response, 200, { settings: await readStorefrontSettings() }); }
+    try { sendJson(response, 200, { settings: await readStorefrontSettings() }, "public, max-age=0, s-maxage=30, stale-while-revalidate=120"); }
     catch (error) { console.error("Storefront config read failed:", error); sendJson(response, 500, { error: "อ่านการตั้งค่าหน้าร้านไม่สำเร็จ" }); }
     return;
   }
 
   if (url.pathname === "/api/storefront/events" && request.method === "GET") {
+    // On Vercel Serverless / Fluid Compute, long-lived SSE connections hold the function open
+    // until maxDuration timeout and trigger infinite browser reconnect loops. Returning 204
+    // instructs EventSource (per WHATWG spec) to stop reconnecting immediately.
+    if (process.env.VERCEL) {
+      response.writeHead(204, { "cache-control": "public, max-age=300, s-maxage=300" });
+      response.end();
+      return;
+    }
     response.writeHead(200, { "content-type": "text/event-stream; charset=utf-8", "cache-control": "no-cache, no-transform", connection: "keep-alive", "x-accel-buffering": "no" });
     response.socket?.setTimeout(0);
     storefrontEventClients.add(response);
@@ -1347,9 +1361,9 @@ async function handleRequest(request, response) {
     const quickViewMatch = url.pathname.match(/^\/api\/products\/([a-z0-9-]+)$/i);
     if (quickViewMatch && request.method === "GET") {
       const config = await readProductConfig();
-      const product = config.products.find((item) => item.handle === quickViewMatch[1]);
+      const product = config.products.find((item) => item.handle === quickViewMatch[1] && item.visible);
       if (!product) { sendJson(response, 404, { error: "ไม่พบสินค้า" }); return; }
-      sendJson(response, 200, { product: graphProduct(product) });
+      sendJson(response, 200, { product: graphProduct(product) }, "public, max-age=0, s-maxage=30, stale-while-revalidate=120");
       return;
     }
 
@@ -1388,14 +1402,14 @@ async function handleRequest(request, response) {
       return;
     }
 
-    if (url.pathname === "/" && request.method === "GET") {
-      const html = await readFile(resolve(publicRoot, "index.html"));
+    if (url.pathname === "/" && ["GET", "HEAD"].includes(request.method || "GET")) {
+      if (!cachedIndexHtml || !isProduction) cachedIndexHtml = await readFile(resolve(publicRoot, "index.html"));
       response.writeHead(200, {
         "content-type": "text/html; charset=utf-8",
-        "cache-control": "no-store, max-age=0",
-        "content-length": html.length,
+        "cache-control": "public, max-age=0, s-maxage=60, stale-while-revalidate=300",
+        "content-length": cachedIndexHtml.length,
       });
-      response.end(html);
+      response.end(request.method === "HEAD" ? undefined : cachedIndexHtml);
       return;
     }
 
@@ -1406,7 +1420,7 @@ async function handleRequest(request, response) {
     }
 
     const notFoundHtml = Buffer.from(localNotFoundPage());
-    response.writeHead(404, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "content-length": notFoundHtml.length });
+    response.writeHead(404, { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=0, s-maxage=60", "content-length": notFoundHtml.length });
     response.end(request.method === "HEAD" ? undefined : notFoundHtml);
   } catch (error) {
     console.error("Bundle runner request failed:", error);

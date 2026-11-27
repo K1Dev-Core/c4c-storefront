@@ -105,6 +105,7 @@
     for (const [key, id] of Object.entries(fields)) $(`#${id}`).value = state.settings[key] ?? "";
   }
   function connectLiveStorefront() {
+    if (!["localhost", "127.0.0.1", "::1"].includes(window.location.hostname)) return;
     const events = new EventSource("/api/storefront/events");
     events.addEventListener("message", (event) => {
       try {

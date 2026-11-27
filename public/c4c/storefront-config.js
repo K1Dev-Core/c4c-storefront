@@ -94,7 +94,7 @@
     document.querySelector(".c4c-catalog-error")?.remove();
   }
 
-  const productConfigRequest = window.C4CProductConfigPromise || (window.C4CProductConfigPromise = fetch("/api/products", { cache: "no-store", signal: AbortSignal.timeout(5000) }).then((response) => {
+  const productConfigRequest = window.C4CProductConfigPromise || (window.C4CProductConfigPromise = fetch("/api/products", { signal: AbortSignal.timeout(8000) }).then((response) => {
     if (!response.ok) throw new Error("Product config request failed");
     return response.json();
   }));
@@ -114,11 +114,36 @@
   }, { once: true });
   productConfigRequest.then(applyWhenHydrated).catch((error) => { console.error("C4C product config:", error); window.C4CShowCatalogError?.(); });
 
-  const liveUpdates = new EventSource("/api/storefront/events");
-  liveUpdates.onmessage = (event) => {
-    try { applyWhenHydrated(JSON.parse(event.data)); }
-    catch (error) { console.error("C4C live storefront update:", error); }
-  };
+  const isLocalHost = ["localhost", "127.0.0.1", "::1"].includes(window.location.hostname);
+  if (isLocalHost) {
+    const liveUpdates = new EventSource("/api/storefront/events");
+    liveUpdates.onmessage = (event) => {
+      try { applyWhenHydrated(JSON.parse(event.data)); }
+      catch (error) { console.error("C4C live storefront update:", error); }
+    };
+  } else {
+    let lastRefreshAt = Date.now();
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState !== "visible" || Date.now() - lastRefreshAt < 120000) return;
+      lastRefreshAt = Date.now();
+      fetch("/api/products", { signal: AbortSignal.timeout(8000) })
+        .then((response) => (response.ok ? response.json() : null))
+        .then((config) => { if (config) applyWhenHydrated(config); })
+        .catch(() => {});
+    });
+  }
+
+  function mountDebugVersionBadge() {
+    if (document.getElementById("c4c-debug-version")) return;
+    const badge = document.createElement("div");
+    badge.id = "c4c-debug-version";
+    badge.textContent = "v2.1 · hex-a413";
+    badge.setAttribute("aria-hidden", "true");
+    badge.style.cssText = "position:fixed;left:10px;bottom:8px;z-index:40;padding:2px 7px;border:1px solid rgba(255,255,255,0.14);background:rgba(10,10,12,0.68);color:rgba(243,240,233,0.58);font:500 10px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:0.06em;pointer-events:none;user-select:none;backdrop-filter:blur(4px)";
+    document.body.append(badge);
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mountDebugVersionBadge, { once: true });
+  else mountDebugVersionBadge();
 
   window.setTimeout(() => {
     if (!window.__c4cReactHydrated && !document.querySelector(".c4c-catalog-error")) window.C4CShowCatalogError?.();

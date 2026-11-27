@@ -6,8 +6,8 @@
       "src": "api/index.mjs",
       "use": "@vercel/node",
       "config": {
-        "includeFiles": "{public/**/*.html,public/**/*.js,data/**,server.mjs}",
-        "maxDuration": 60
+        "includeFiles": "{public/*.html,public/*.js,public/admin/**,data/*.json,server.mjs}",
+        "maxDuration": 20
       }
     }
   ],
