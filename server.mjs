@@ -572,6 +572,12 @@ function buildOrderNotificationEmail(order, statusOverride) {
 
   const summaryTable = () => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:22px 0 0;border-top:1px solid #414146"><tr><td colspan="2" style="padding:20px 0 14px;font-weight:700;font-size:16px">สรุปรายการสินค้า</td></tr>${itemRowsHtml}${tr("ยอดสินค้า", `฿${itemsSubtotal.toFixed(2)}`)}${tr("ค่าจัดส่ง", isPickup || shippingFee <= 0 ? "ฟรี" : `฿${shippingFee.toFixed(2)}`)}${tr("ยอดรวม", `฿${total.toFixed(2)}`, true)}</table>`;
 
+  const pickupQrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=12&data=${encodeURIComponent(orderNum)}`;
+  const itemCodesLine = items.map((item) => `${escEmailHtml(item.sku || item.handle || "-")} · ${escEmailHtml(item.name || "สินค้า")} (${escEmailHtml(item.size || "-")} ×${Number(item.quantity || 1)})`).join("<br>");
+  const pickupQrBlock = isPickup && status !== "cancelled"
+    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:22px 0;border:1px solid #493242;background:#120d12"><tr><td align="center" style="padding:20px 18px"><div style="color:#ff258b;font-size:11px;font-weight:700;letter-spacing:2px;margin-bottom:6px">// PICKUP QR CODE · รับสินค้าที่คณะ</div><div style="color:#fff;font-size:15px;font-weight:700;margin-bottom:14px">${status === "completed" ? "รับสินค้าเรียบร้อยแล้ว ✓" : "แสดง QR Code หรือรหัสนี้ให้ทีมงานสแกนรับสินค้า"}</div><img src="${escEmailHtml(pickupQrUrl)}" width="176" height="176" alt="QR Code รับสินค้า ${escEmailHtml(orderNum)}" style="display:block;margin:0 auto 14px;background:#ffffff;padding:8px;border:2px solid #ff258b"><div style="display:inline-block;padding:8px 16px;background:#0a0a0c;border:1px solid #44434c;color:#fff;font-family:monospace;font-size:17px;font-weight:700;letter-spacing:1.5px">${escEmailHtml(orderNum)}</div><div style="color:#b4b4bc;font-size:12px;line-height:1.7;margin-top:12px;text-align:left;border-top:1px solid #2b2730;padding-top:10px"><strong style="color:#fff">รหัสสินค้า / รายการรับ:</strong><br>${itemCodesLine || "—"}</div></td></tr></table>`
+    : "";
+
   let subject = `[C4C Store] ได้รับคำสั่งซื้อ ${orderNum}`;
   let top = "เราได้รับคำสั่งซื้อของคุณแล้ว";
   let stateBadge = status.toUpperCase();
@@ -580,13 +586,13 @@ function buildOrderNotificationEmail(order, statusOverride) {
   if (status === "pending") {
     subject = `[C4C Store] ได้รับคำสั่งซื้อ ${orderNum}`;
     top = "เราได้รับคำสั่งซื้อของคุณแล้ว";
-    bodyContent = `<p style="margin:0 0 14px">ขอบคุณที่สนับสนุน <b>C4C 2026</b>! เราได้รับคำสั่งซื้อของคุณเรียบร้อยแล้ว</p>${callout("สถานะคำสั่งซื้อ", "ได้รับสลิปแล้ว กำลังรอแอดมินตรวจสอบยอดเงิน")}${summaryTable()}<p style="margin:20px 0 0;color:#bcbcc1;font-size:13px">เมื่อยืนยันการชำระเงินแล้ว เราจะแจ้งความคืบหน้าทางอีเมลอีกครั้ง</p>${button("ดูรายละเอียดคำสั่งซื้อ")}`;
+    bodyContent = `<p style="margin:0 0 14px">ขอบคุณที่สนับสนุน <b>C4C 2026</b>! เราได้รับคำสั่งซื้อของคุณเรียบร้อยแล้ว</p>${callout("สถานะคำสั่งซื้อ", "ได้รับสลิปแล้ว กำลังรอแอดมินตรวจสอบยอดเงิน")}${summaryTable()}${pickupQrBlock}<p style="margin:20px 0 0;color:#bcbcc1;font-size:13px">เมื่อยืนยันการชำระเงินแล้ว เราจะแจ้งความคืบหน้าทางอีเมลอีกครั้ง</p>${button("ดูรายละเอียดคำสั่งซื้อ")}`;
   } else if (status === "paid" || status === "processing") {
     subject = status === "processing"
       ? `[C4C Store] กำลังจัดเตรียมสินค้า ${orderNum}`
       : `[C4C Store] ยืนยันการชำระเงิน ${orderNum}`;
     top = status === "processing" ? "กำลังจัดเตรียมสินค้า" : "ชำระเงินเรียบร้อย";
-    bodyContent = `<p>เราตรวจสอบหลักฐานการโอนเงินของคุณแล้ว</p>${callout("สถานะการชำระเงิน", status === "processing" ? "ตรวจสอบยอดแล้ว · กำลังจัดเตรียมสินค้า" : "ตรวจสอบการชำระเงินเรียบร้อยแล้ว")}<p>คำสั่งซื้อของคุณกำลังเข้าสู่ขั้นตอน <b>จัดเตรียมสินค้า / สกรีนเสื้อ</b> ทีมงานจะแจ้งอีกครั้งเมื่อสินค้าพร้อมส่งหรือพร้อมรับ</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${tr("เลขที่คำสั่งซื้อ", escEmailHtml(orderNum))}${tr("ยอดชำระที่ยืนยัน", `฿${total.toFixed(2)}`)}</table>${button("ดูสถานะคำสั่งซื้อ")}`;
+    bodyContent = `<p>เราตรวจสอบหลักฐานการโอนเงินของคุณแล้ว</p>${callout("สถานะการชำระเงิน", status === "processing" ? "ตรวจสอบยอดแล้ว · กำลังจัดเตรียมสินค้า" : "ตรวจสอบการชำระเงินเรียบร้อยแล้ว")}<p>คำสั่งซื้อของคุณกำลังเข้าสู่ขั้นตอน <b>จัดเตรียมสินค้า / สกรีนเสื้อ</b> ทีมงานจะแจ้งอีกครั้งเมื่อสินค้าพร้อมส่งหรือพร้อมรับ</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${tr("เลขที่คำสั่งซื้อ", escEmailHtml(orderNum))}${tr("ยอดชำระที่ยืนยัน", `฿${total.toFixed(2)}`)}</table>${pickupQrBlock}${button("ดูสถานะคำสั่งซื้อ")}`;
   } else if (status === "shipped" || status === "completed") {
     subject = status === "completed"
       ? `[C4C Store] คำสั่งซื้อเสร็จสมบูรณ์ ${orderNum}`
@@ -597,7 +603,7 @@ function buildOrderNotificationEmail(order, statusOverride) {
     if (isPickup) {
       const pickupPlace = "หน้าค่าย C4C คณะวิทยาการคอมพิวเตอร์";
       const pickupTime = String(order?.admin_note || "").trim() || "วันและเวลารับสินค้า — รอประกาศจากทีมงาน";
-      bodyContent = `<p>สินค้าของคุณ${status === "completed" ? "รับเรียบร้อยแล้ว ขอบคุณที่ร่วมสนับสนุน C4C 2026" : "พร้อมรับที่คณะแล้ว"}!</p>${callout("วิธีรับสินค้า", "รับเองที่คณะ")}<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${tr("สถานที่รับสินค้า", escEmailHtml(pickupPlace))}${tr("ช่วงวันเวลารับ", escEmailHtml(pickupTime))}</table><p style="font-size:13px;color:#aaa">โปรดนำเลขคำสั่งซื้อมาแสดงต่อทีมงานเมื่อรับสินค้า</p>${button("ดูรายละเอียดการรับสินค้า")}`;
+      bodyContent = `<p>สินค้าของคุณ${status === "completed" ? "รับเรียบร้อยแล้ว ขอบคุณที่ร่วมสนับสนุน C4C 2026" : "พร้อมรับที่คณะแล้ว"}!</p>${callout("วิธีรับสินค้า", "รับเองที่คณะ")}<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${tr("สถานที่รับสินค้า", escEmailHtml(pickupPlace))}${tr("ช่วงวันเวลารับ", escEmailHtml(pickupTime))}</table>${pickupQrBlock}<p style="font-size:13px;color:#aaa">โปรดนำ QR Code หรือเลขคำสั่งซื้อมาแสดงต่อทีมงานเมื่อรับสินค้า</p>${button("ดูรายละเอียดการรับสินค้า")}`;
     } else {
       const tracking = String(order?.tracking_number || "").trim() || "กำลังอัปเดตเลขพัสดุ";
       bodyContent = `<p>สินค้าของคุณ${status === "completed" ? "จัดส่งสำเร็จแล้ว ขอบคุณที่ร่วมสนับสนุน C4C 2026" : "ถูกจัดส่งเรียบร้อยแล้ว"}!</p>${callout("สถานะการจัดส่ง", "จัดส่งไปรษณีย์")}<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${tr("เลขพัสดุ", escEmailHtml(tracking))}${tr("เลขคำสั่งซื้อ", escEmailHtml(orderNum))}</table><p style="font-size:13px;color:#bdbdc3;margin:17px 0 0">สามารถใช้เลขพัสดุด้านบนเพื่อตรวจสอบสถานะกับผู้ให้บริการขนส่งได้</p>${button("ดูสถานะคำสั่งซื้อ")}`;
@@ -1033,9 +1039,9 @@ async function handleRequest(request, response) {
     return;
   }
 
-  if (["/admin", "/admin/products", "/admin/users", "/admin/orders", "/admin/content"].includes(url.pathname)) {
+  if (["/admin", "/admin/products", "/admin/users", "/admin/orders", "/admin/content", "/admin/pickup"].includes(url.pathname)) {
     if (!(await hasAdminAccess(request, response))) { response.writeHead(302, { location: "/account?admin=required", "cache-control": "no-store" }); response.end(); return; }
-    const tab = { "/admin/products": "products", "/admin/users": "users", "/admin/orders": "orders", "/admin/content": "content" }[url.pathname];
+    const tab = { "/admin/products": "products", "/admin/users": "users", "/admin/orders": "orders", "/admin/content": "content", "/admin/pickup": "pickup" }[url.pathname];
     if (tab) { response.writeHead(302, { location: `/admin?tab=${tab}`, "cache-control": "no-store, max-age=0" }); response.end(); return; }
     sendHtml(response, 200, await readFile(resolve(publicRoot, "admin/index.html"), "utf8"));
     return;
@@ -1206,6 +1212,32 @@ async function handleRequest(request, response) {
     if (url.pathname === "/api/admin/storefront" && request.method === "PUT") {
       try { const settings = await saveStorefrontSettings(await readJsonBody(request, 16 * 1024)); sendJson(response, 200, { ok: true, settings }); }
       catch (error) { sendJson(response, 400, { error: error instanceof Error ? error.message : "บันทึกค่าหน้าร้านไม่สำเร็จ" }); }
+      return;
+    }
+    if (url.pathname === "/api/admin/pickup/lookup" && request.method === "GET") {
+      try {
+        const rawCode = String(url.searchParams.get("code") || "").trim().replace(/^#/, "").replace(/^C4C-PICKUP:/i, "").trim();
+        if (rawCode.length < 4 || rawCode.length > 64) { sendJson(response, 400, { error: "กรุณากรอกรหัสคำสั่งซื้ออย่างน้อย 4 ตัวอักษร" }); return; }
+        const upperCode = rawCode.toUpperCase();
+        let matched = null;
+        if (supabaseConfigured()) {
+          const { data: exact, error: exactErr } = await getServiceClient().from("orders").select("*").ilike("order_number", upperCode).maybeSingle();
+          if (exactErr) throw exactErr;
+          if (exact) matched = exact;
+          else {
+            const { data: suffixRows, error: suffixErr } = await getServiceClient().from("orders").select("*").ilike("order_number", `%${upperCode}`).order("created_at", { ascending: false }).limit(2);
+            if (suffixErr) throw suffixErr;
+            if ((suffixRows || []).length === 1) matched = suffixRows[0];
+            else if ((suffixRows || []).length > 1) { sendJson(response, 409, { error: "พบหลายคำสั่งซื้อที่ตรงกับรหัสนี้ กรุณากรอกรหัสให้ครบถ้วน" }); return; }
+          }
+        } else {
+          const orders = await readLocalOrders();
+          matched = orders.find((o) => String(o.order_number || "").toUpperCase() === upperCode)
+            || orders.find((o) => String(o.order_number || "").toUpperCase().endsWith(upperCode)) || null;
+        }
+        if (!matched) { sendJson(response, 404, { error: `ไม่พบคำสั่งซื้อรหัส "${rawCode}"` }); return; }
+        sendJson(response, 200, { ok: true, order: matched });
+      } catch (error) { sendJson(response, 500, { error: error instanceof Error ? error.message : "ค้นหาคำสั่งซื้อไม่สำเร็จ" }); }
       return;
     }
     if (url.pathname === "/api/admin/orders" && request.method === "GET") {

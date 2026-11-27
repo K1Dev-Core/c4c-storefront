@@ -142,10 +142,11 @@
     state.currentView = view;
     $$(".view").forEach((node) => node.classList.toggle("active", node.id === `view-${view}`));
     $$(".nav-item").forEach((node) => node.classList.toggle("active", node.dataset.view === view));
-    const titles = { dashboard: "ภาพรวมร้าน", orders: "คำสั่งซื้อ", products: "จัดการสินค้า", users: "ผู้ใช้และสิทธิ์", content: "ข้อความหน้าร้าน" };
+    const titles = { dashboard: "ภาพรวมร้าน", orders: "คำสั่งซื้อ", pickup: "สแกนรับสินค้า", products: "จัดการสินค้า", users: "ผู้ใช้และสิทธิ์", content: "ข้อความหน้าร้าน" };
     $("#page-title").textContent = titles[view] || titles.dashboard;
     history.replaceState(null, "", `/admin${view === "dashboard" ? "" : `?tab=${view}`}`);
     $("#sidebar").classList.remove("open");
+    if (view !== "pickup") void stopPickupScanner();
     if (view === "orders") loadOrders();
     if (view === "users") loadUsers();
   }
@@ -566,6 +567,169 @@
       api("/api/admin/users", { method: "PUT", body: JSON.stringify({ sub: userSave.dataset.userSave, role }) }).then((result) => { status(`บันทึกสิทธิ์ ${result.user.email} แล้ว`); loadUsers(); }).catch((error) => status(error.message, true));
     }
   });
+  let pickupScanner = null;
+  let pickupScanning = false;
+  let lastScannedCode = "";
+  let lastScannedAt = 0;
+
+  async function stopPickupScanner() {
+    if (!pickupScanner || !pickupScanning) return;
+    pickupScanning = false;
+    try { await pickupScanner.stop(); } catch {}
+    try { await pickupScanner.clear(); } catch {}
+    const wrap = $("#pickup-reader-wrap");
+    if (wrap) wrap.hidden = true;
+    const btn = $("#pickup-toggle-cam");
+    if (btn) btn.innerHTML = `<i data-lucide="camera" aria-hidden="true"></i> เปิดกล้องสแกน QR`;
+    renderIcons(btn);
+  }
+
+  async function togglePickupScanner() {
+    if (pickupScanning) { await stopPickupScanner(); return; }
+    if (typeof window.Html5Qrcode === "undefined") {
+      status("ไลบรารีสแกน QR กำลังโหลด กรุณารอสักครู่แล้วลองใหม่", true);
+      return;
+    }
+    const wrap = $("#pickup-reader-wrap");
+    const btn = $("#pickup-toggle-cam");
+    wrap.hidden = false;
+    try {
+      pickupScanner = new window.Html5Qrcode("pickup-reader");
+      await pickupScanner.start(
+        { facingMode: "environment" },
+        { fps: 10, qrbox: { width: 230, height: 230 } },
+        (decodedText) => {
+          const code = String(decodedText || "").trim();
+          const now = Date.now();
+          if (!code || (code === lastScannedCode && now - lastScannedAt < 3000)) return;
+          lastScannedCode = code;
+          lastScannedAt = now;
+          $("#pickup-code-input").value = code;
+          void stopPickupScanner();
+          void lookupPickupOrder(code);
+        },
+        () => {}
+      );
+      pickupScanning = true;
+      btn.innerHTML = `<i data-lucide="camera-off" aria-hidden="true"></i> ปิดกล้อง`;
+      renderIcons(btn);
+    } catch (error) {
+      wrap.hidden = true;
+      status(`เปิดกล้องไม่สำเร็จ: ${error?.message || "กรุณาอนุญาตการใช้กล้องหรือกรอกรหัสด้วยมือ"}`, true);
+    }
+  }
+
+  function renderPickupResult(order, justConfirmed = false) {
+    const panel = $("#pickup-result");
+    const isPickup = order.fulfillment_method !== "shipping";
+    const isCompleted = order.status === "completed";
+    const isCancelled = order.status === "cancelled";
+    const items = Array.isArray(order.items) ? order.items : [];
+    const totalQty = items.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
+
+    let alertHtml = "";
+    if (justConfirmed) {
+      alertHtml = `<div class="pickup-alert ok">✓ ยืนยันส่งมอบสินค้าเรียบร้อยแล้ว! เปลี่ยนสถานะเป็น "สำเร็จ" พร้อมส่งอีเมลและ Discord Log แล้ว</div>`;
+    } else if (!isPickup) {
+      alertHtml = `<div class="pickup-alert danger">⚠️ ออเดอร์นี้เลือก "ส่งไปรษณีย์" (ไม่ใช่รับเองที่คณะ) กรุณาตรวจสอบก่อนดำเนินการ</div>`;
+    } else if (isCancelled) {
+      alertHtml = `<div class="pickup-alert danger">❌ คำสั่งซื้อนี้ถูก "ยกเลิก" แล้ว ไม่สามารถส่งมอบสินค้าได้</div>`;
+    } else if (isCompleted) {
+      alertHtml = `<div class="pickup-alert warn">ℹ️ คำสั่งซื้อนี้ถูกยืนยันรับสินค้าไปแล้ว (สถานะ: สำเร็จ)</div>`;
+    } else if (order.status === "pending") {
+      alertHtml = `<div class="pickup-alert warn">⏳ คำสั่งซื้อนี้ยังอยู่ในสถานะ "รอตรวจสลิป" กรุณาเช็กการชำระเงินก่อนส่งมอบ</div>`;
+    } else {
+      alertHtml = `<div class="pickup-alert ok">✓ พร้อมตรวจสอบและส่งมอบสินค้า (รับเองที่คณะ)</div>`;
+    }
+
+    const itemsHtml = items.map((item) => `
+      <div class="pickup-item-row">
+        ${item.image ? `<img src="${esc(item.image)}" alt="${esc(item.name || "")}">` : `<div style="width:56px;height:62px;display:grid;place-items:center;border:1px solid #333;font-weight:700">C4C</div>`}
+        <div>
+          <strong style="font-size:16px;display:block">${esc(item.name || "สินค้า C4C")}</strong>
+          <span class="secondary">${item.sku ? `รหัสสินค้า: ${esc(item.sku)}` : esc(item.handle || "")}${item.addon?.name ? ` · แอดออน: ${esc(item.addon.name)}` : ""}</span>
+          <div style="margin-top:6px"><span class="pickup-size-badge">ไซซ์ ${esc(item.size || "-")}</span><span class="pickup-qty-badge">× ${Number(item.quantity || 0)} ชิ้น</span></div>
+        </div>
+        <strong>${money(Number(item.price || 0) * Number(item.quantity || 0), order.currency)}</strong>
+      </div>`).join("");
+
+    const canConfirm = !isCancelled && !isCompleted;
+    panel.innerHTML = `
+      <div class="panel-heading" style="margin-bottom:12px">
+        <div>
+          <p class="eyebrow">ORDER VERIFICATION</p>
+          <h2>#${esc(order.order_number || "")}</h2>
+        </div>
+        <span class="status-tag ${esc(order.status)}">${esc(labels[order.status] || order.status)}</span>
+      </div>
+      ${alertHtml}
+      <div class="pickup-customer">
+        <div class="detail-block"><small>ชื่อลูกค้า</small><p><strong style="font-size:17px">${esc(order.customer_name || "—")}</strong></p></div>
+        <div class="detail-block"><small>เบอร์โทรศัพท์ / อีเมล</small><p>${esc(order.phone || "—")}<span class="secondary">${esc(order.customer_email || "")}</span></p></div>
+        <div class="detail-block"><small>วิธีรับสินค้า</small><p>${isPickup ? "รับเองที่คณะ" : "ส่งไปรษณีย์"}</p></div>
+        <div class="detail-block"><small>ยอดรวม (${totalQty} ชิ้น)</small><p><strong>${money(order.total, order.currency)}</strong></p></div>
+      </div>
+      <p class="eyebrow" style="margin:14px 0 6px">รายการสินค้าที่ต้องส่งมอบ (${totalQty} ชิ้น)</p>
+      <div class="pickup-items">${itemsHtml || "<div class='empty-state'>ไม่มีรายการสินค้า</div>"}</div>
+      ${order.admin_note ? `<div class="detail-block"><small>หมายเหตุแอดมิน</small><p>${esc(order.admin_note)}</p></div>` : ""}
+      <div class="pickup-actions">
+        ${canConfirm ? `<button type="button" id="pickup-confirm-btn" class="pink-button"><i data-lucide="check-circle-2" aria-hidden="true"></i> ยืนยันส่งมอบสินค้า (เปลี่ยนสถานะเป็นสำเร็จ)</button>` : ""}
+        <button type="button" id="pickup-next-btn" class="outline-button"><i data-lucide="qr-code" aria-hidden="true"></i> สแกนรายการถัดไป</button>
+      </div>`;
+    renderIcons(panel);
+
+    $("#pickup-confirm-btn")?.addEventListener("click", async () => {
+      const btn = $("#pickup-confirm-btn");
+      btn.disabled = true;
+      btn.textContent = "กำลังยืนยันและอัปเดตสถานะ…";
+      try {
+        const result = await api(`/api/admin/orders/${encodeURIComponent(order.id)}`, {
+          method: "PATCH",
+          body: JSON.stringify({
+            status: "completed",
+            trackingNumber: order.tracking_number || "",
+            adminNote: order.admin_note || "",
+            sendEmail: true,
+          }),
+        });
+        await loadOrders();
+        renderPickupResult(result.order || { ...order, status: "completed" }, true);
+        status(`ยืนยันรับสินค้า #${order.order_number} เรียบร้อยแล้ว`);
+      } catch (error) {
+        btn.disabled = false;
+        btn.innerHTML = `<i data-lucide="check-circle-2" aria-hidden="true"></i> ยืนยันส่งมอบสินค้า (เปลี่ยนสถานะเป็นสำเร็จ)`;
+        renderIcons(btn);
+        status(error.message, true);
+      }
+    });
+
+    $("#pickup-next-btn")?.addEventListener("click", () => {
+      $("#pickup-code-input").value = "";
+      $("#pickup-code-input").focus();
+      panel.innerHTML = `<div class="empty-state"><p style="margin:0 0 6px;color:var(--white);font-weight:600">พร้อมสำหรับรายการถัดไป</p><p style="margin:0">กดเปิดกล้องสแกน QR หรือกรอกรหัสคำสั่งซื้อใหม่ได้เลย</p></div>`;
+    });
+  }
+
+  async function lookupPickupOrder(code) {
+    const clean = String(code || "").trim();
+    if (!clean) return;
+    const panel = $("#pickup-result");
+    panel.innerHTML = `<div class="empty-state">กำลังค้นหาคำสั่งซื้อ ${esc(clean)}…</div>`;
+    try {
+      const result = await api(`/api/admin/pickup/lookup?code=${encodeURIComponent(clean)}`);
+      renderPickupResult(result.order, false);
+    } catch (error) {
+      panel.innerHTML = `<div class="pickup-alert danger" style="margin:0">❌ ${esc(error.message)}</div>`;
+      status(error.message, true);
+    }
+  }
+
+  $("#pickup-toggle-cam").addEventListener("click", togglePickupScanner);
+  $("#pickup-lookup-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    void lookupPickupOrder($("#pickup-code-input").value);
+  });
+
   $("#order-dialog").addEventListener("click", (event) => { if (event.target === $("#order-dialog")) $("#order-dialog").close(); });
   $("#slip-lightbox-close").addEventListener("click", () => $("#slip-lightbox").close());
   $("#slip-lightbox").addEventListener("click", (event) => { if (event.target === $("#slip-lightbox")) $("#slip-lightbox").close(); });

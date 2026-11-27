@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="/admin/admin.css">
   <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" defer></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
   <script src="/admin/admin.js" defer></script>
 </head>
 <body>
@@ -17,6 +18,7 @@
       <nav class="nav" aria-label="เมนูหลังบ้าน">
         <button data-view="dashboard" class="nav-item active"><i data-lucide="layout-dashboard" aria-hidden="true"></i> ภาพรวม</button>
         <button data-view="orders" class="nav-item"><i data-lucide="receipt-text" aria-hidden="true"></i> คำสั่งซื้อ <b id="nav-orders">0</b></button>
+        <button data-view="pickup" class="nav-item"><i data-lucide="qr-code" aria-hidden="true"></i> สแกนรับสินค้า</button>
         <button data-view="products" class="nav-item"><i data-lucide="package" aria-hidden="true"></i> สินค้า</button>
         <button data-view="users" class="nav-item"><i data-lucide="users-round" aria-hidden="true"></i> ผู้ใช้และสิทธิ์</button>
         <button data-view="content" class="nav-item"><i data-lucide="panel-top" aria-hidden="true"></i> ข้อความหน้าร้าน</button>
@@ -35,6 +37,41 @@
       <section class="view" id="view-users"><div class="section-toolbar"><div><p class="eyebrow">ACCESS CONTROL</p><h2>ผู้ใช้และสิทธิ์</h2><p class="muted">กำหนดสิทธิ์ผู้ใช้ทั่วไปและแอดมิน</p></div><button id="reload-users" class="outline-button">↻ โหลดรายชื่อ</button></div><div class="panel"><div class="filter-row"><input id="user-search" class="search" placeholder="ค้นหาชื่อหรืออีเมล" aria-label="ค้นหาผู้ใช้"><span id="user-count" class="muted"></span></div><div id="users-table" class="table-wrap"></div></div></section>
       <section class="view" id="view-content"><div class="section-toolbar"><div><p class="eyebrow">STOREFRONT EDITOR</p><h2>ข้อความหน้าร้าน</h2><p class="muted">ปรับประกาศ ข้อความหลัก และสวิตช์เปิดปิดการขาย</p></div><button id="save-content" class="pink-button"><i data-lucide="save" aria-hidden="true"></i> บันทึกการเปลี่ยนแปลง</button></div><div class="content-layout"><div class="panel"><h3>ประกาศด้านบน</h3><p class="muted">ข้อความที่เลื่อนอยู่แถบประกาศ</p><label class="field">ข้อความประกาศ<input id="content-announcement" maxlength="140" placeholder="เช่น C4C 2026 · COMING SOON"></label><label class="switch-row compact" for="content-sales-toggle"><span><strong>เปิดรับคำสั่งซื้อ</strong><small>ปิดเพื่อหยุดการสั่งซื้อชั่วคราว</small></span><input type="checkbox" id="content-sales-toggle"><i></i></label></div><div class="panel"><h3>ข้อความหน้าหลัก</h3><p class="muted">แก้ข้อความหัวข้อ สโลแกน และข้อความเลื่อนเหนือสินค้า</p><label class="field">หัวข้อหลัก<input id="content-hero-title" maxlength="160"></label><label class="field">ข้อความแนะนำ<textarea id="content-hero-copy" rows="4" maxlength="1000"></textarea></label><label class="field">ข้อความแถบเลื่อนสินค้า<input id="content-slogan" maxlength="180" placeholder="เขียนโค้ด • สร้างสรรค์ • แก้ปัญหา"></label></div><div class="panel"><h3>คำอธิบายระบบ</h3><p class="muted">ข้อความสนับสนุนส่วนท้ายของหน้าร้าน</p><label class="field">ข้อความเกี่ยวกับร้าน<textarea id="content-about" rows="4" maxlength="1000"></textarea></label><label class="field">ข้อความโซเชียล<input id="content-social" maxlength="180"></label><p class="help">ระบบจะบันทึกค่าลงเซิร์ฟเวอร์ และหน้าร้านจะอัปเดตทันทีหลังบันทึก</p></div><div class="panel"><h3>ข้อมูลรับชำระเงิน</h3><p class="muted">ข้อมูลที่ลูกค้าจะเห็นในขั้นตอนชำระเงิน</p><label class="field">ธนาคาร<input id="content-bank-name" maxlength="120" placeholder="เช่น ธนาคารกสิกรไทย"></label><label class="field">ชื่อบัญชี<input id="content-bank-account-name" maxlength="180"></label><label class="field">เลขบัญชี<input id="content-bank-account-number" maxlength="80"></label><label class="field">ค่าจัดส่ง (บาท)<input id="content-shipping-fee" type="number" min="0" max="10000" step="1" value="50"></label><p class="help">ลูกค้าต้องแนบสลิปก่อนดำเนินการต่อ เมื่อกรอกข้อมูลบัญชีครบ</p></div></div></section>
       <section class="view" id="view-orders"><div class="section-toolbar"><div><p class="eyebrow">ORDER MANAGEMENT</p><h2>คำสั่งซื้อ</h2><p class="muted">ข้อมูลลูกค้า ที่อยู่จัดส่ง รายการสินค้า และสถานะคำสั่งซื้อ</p></div><div class="toolbar-buttons"><a href="/admin/emails" class="outline-button" style="text-decoration:none"><i data-lucide="mail" aria-hidden="true"></i> ตัวอย่างอีเมล</a><button id="open-sheet" class="pink-button"><i data-lucide="table-2" aria-hidden="true"></i> เปิดตาราง CSV / Excel</button><button id="reload-orders" class="outline-button">↻ โหลดรายการ</button></div></div><div class="panel"><div class="filter-row"><input id="order-search" class="search" placeholder="ค้นหาเลขคำสั่งซื้อ ชื่อ อีเมล หรือเบอร์โทร" aria-label="ค้นหาคำสั่งซื้อ"><select id="order-status-filter" class="select"><option value="">ทุกสถานะ</option><option value="pending">รอตรวจสลิป</option><option value="paid">ตรวจสอบแล้ว</option><option value="processing">กำลังจัดเตรียม</option><option value="shipped">จัดส่งแล้ว</option><option value="completed">สำเร็จ</option><option value="cancelled">ยกเลิก</option></select><span id="order-count" class="muted"></span></div><div id="orders-table" class="table-wrap"></div></div></section>
+      <section class="view" id="view-pickup">
+        <div class="section-toolbar">
+          <div>
+            <p class="eyebrow">CAMPUS PICKUP VERIFICATION</p>
+            <h2>สแกน QR ยืนยันรับสินค้าที่คณะ</h2>
+            <p class="muted">สแกน QR Code จากอีเมลหรือหน้าประวัติคำสั่งซื้อของลูกค้า หรือกรอกรหัสคำสั่งซื้อเพื่อตรวจสอบและยืนยันส่งมอบ</p>
+          </div>
+        </div>
+        <div class="pickup-layout">
+          <article class="panel pickup-scanner-panel">
+            <div class="panel-heading">
+              <div><p class="eyebrow">SCANNER &amp; CODE INPUT</p><h2>สแกน QR / กรอกรหัส</h2></div>
+              <button type="button" id="pickup-toggle-cam" class="pink-button"><i data-lucide="camera" aria-hidden="true"></i> เปิดกล้องสแกน QR</button>
+            </div>
+            <div id="pickup-reader-wrap" class="pickup-reader-wrap" hidden>
+              <div id="pickup-reader"></div>
+              <p class="help" style="margin:8px 0 0;text-align:center">นำกล้องจ่อที่ QR Code ของลูกค้า ระบบจะอ่านและดึงข้อมูลอัตโนมัติ</p>
+            </div>
+            <form id="pickup-lookup-form" class="pickup-lookup-form">
+              <label class="field" style="flex:1;margin:0">
+                <span>กรอกรหัสคำสั่งซื้อ (พิมพ์เต็มหรือ 6 ตัวท้ายก็ได้)</span>
+                <input id="pickup-code-input" placeholder="เช่น C4C-20261128-A1B2C3 หรือ A1B2C3" autocomplete="off" required>
+              </label>
+              <button type="submit" class="outline-button" style="align-self:end;min-height:46px"><i data-lucide="search" aria-hidden="true"></i> ค้นหา</button>
+            </form>
+            <p id="pickup-scanner-note" class="help" style="margin:12px 0 0">ใช้ได้ทั้งมือถือและคอมพิวเตอร์ · รองรับเฉพาะออเดอร์ที่เลือกรับเองที่คณะ</p>
+          </article>
+          <article class="panel pickup-result-panel" id="pickup-result">
+            <div class="empty-state">
+              <p style="margin:0 0 6px;color:var(--white);font-weight:600">ยังไม่ได้สแกนหรือค้นหาคำสั่งซื้อ</p>
+              <p style="margin:0">กดปุ่ม <strong>เปิดกล้องสแกน QR</strong> หรือกรอกรหัสคำสั่งซื้อด้านซ้ายเพื่อตรวจสอบรายการเสื้อและชื่อลูกค้า</p>
+            </div>
+          </article>
+        </div>
+      </section>
       <footer class="app-footer"><span>C4C STORE · COMSCI MSU CLUB</span><span>ADMIN CONSOLE / 2026</span></footer>
     </main>
   </div>
