@@ -1349,9 +1349,10 @@ async function handleRequest(request, response) {
       const file = resolve(publicRoot, url.pathname.slice(1));
       if (!file.startsWith(publicRoot + sep)) throw new Error("Invalid local asset path");
       const data = await readFile(file);
+      const isCode = /\.(?:js|css)$/i.test(file);
       response.writeHead(200, {
         "content-type": mime[extname(file).toLowerCase()] || "application/octet-stream",
-        "cache-control": "no-store",
+        "cache-control": isCode ? "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400" : "public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400",
         "content-length": data.length,
       });
       response.end(request.method === "HEAD" ? undefined : data);
@@ -1389,7 +1390,7 @@ async function handleRequest(request, response) {
       const data = await readFile(file);
       response.writeHead(200, {
         "content-type": mime[extname(file).toLowerCase()] || "application/octet-stream",
-        "cache-control": "no-store, max-age=0",
+        "cache-control": "public, max-age=31536000, immutable",
         "content-length": data.length,
       });
       response.end(request.method === "HEAD" ? undefined : data);
