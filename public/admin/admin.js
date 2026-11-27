@@ -658,12 +658,12 @@
     const wrap = $("#pickup-reader-wrap");
     if (wrap) wrap.hidden = true;
     const btn = $("#pickup-toggle-cam");
-    if (btn) btn.innerHTML = `<i data-lucide="camera" aria-hidden="true"></i> เปิดกล้องสแกน QR`;
+    if (btn) btn.innerHTML = `<i data-lucide="qr-code" aria-hidden="true"></i> <span>เปิดกล้องสแกน QR</span>`;
     renderIcons(btn);
   }
 
-  async function togglePickupScanner() {
-    if (pickupScanning) { await stopPickupScanner(); return; }
+  async function startPickupScanner() {
+    if (pickupScanning) return;
     if (typeof window.Html5Qrcode === "undefined") {
       status("ไลบรารีสแกน QR กำลังโหลด กรุณารอสักครู่แล้วลองใหม่", true);
       return;
@@ -672,16 +672,35 @@
     const btn = $("#pickup-toggle-cam");
     wrap.hidden = false;
     try {
-      pickupScanner = new window.Html5Qrcode("pickup-reader");
+      const qrOnly = window.Html5QrcodeSupportedFormats ? [window.Html5QrcodeSupportedFormats.QR_CODE] : undefined;
+      pickupScanner = new window.Html5Qrcode("pickup-reader", {
+        formatsToSupport: qrOnly,
+        experimentalFeatures: { useBarCodeDetectorIfSupported: true },
+        verbose: false,
+      });
       await pickupScanner.start(
         { facingMode: "environment" },
-        { fps: 10, qrbox: { width: 230, height: 230 } },
+        {
+          fps: 24,
+          aspectRatio: 1,
+          disableFlip: false,
+          qrbox: (viewfinderWidth, viewfinderHeight) => {
+            const edge = Math.max(180, Math.floor(Math.min(viewfinderWidth, viewfinderHeight) * 0.78));
+            return { width: edge, height: edge };
+          },
+          videoConstraints: {
+            facingMode: "environment",
+            width: { ideal: 1280 },
+            height: { ideal: 720 },
+          },
+        },
         (decodedText) => {
           const code = String(decodedText || "").trim();
           const now = Date.now();
-          if (!code || (code === lastScannedCode && now - lastScannedAt < 3000)) return;
+          if (!code || (code === lastScannedCode && now - lastScannedAt < 2500)) return;
           lastScannedCode = code;
           lastScannedAt = now;
+          try { navigator.vibrate?.(50); } catch {}
           $("#pickup-code-input").value = code;
           void stopPickupScanner();
           void lookupPickupOrder(code);
@@ -689,12 +708,17 @@
         () => {}
       );
       pickupScanning = true;
-      btn.innerHTML = `<i data-lucide="camera-off" aria-hidden="true"></i> ปิดกล้อง`;
+      btn.innerHTML = `<i data-lucide="camera-off" aria-hidden="true"></i> <span>ปิดกล้อง</span>`;
       renderIcons(btn);
     } catch (error) {
       wrap.hidden = true;
-      status(`เปิดกล้องไม่สำเร็จ: ${error?.message || "กรุณาอนุญาตการใช้กล้องหรือกรอกรหัสด้วยมือ"}`, true);
+      status(`เปิดกล้องไม่สำเร็จ: ${error?.message || "กรุณาอนุญาตการใช้กล้องหรือกรอกรหัส 4 ตัวท้าย"}`, true);
     }
+  }
+
+  async function togglePickupScanner() {
+    if (pickupScanning) await stopPickupScanner();
+    else await startPickupScanner();
   }
 
   function renderPickupResult(order, justConfirmed = false) {
@@ -706,60 +730,45 @@
     const totalQty = items.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
 
     let alertHtml = "";
-    if (justConfirmed) {
-      alertHtml = `<div class="pickup-alert ok">✓ ยืนยันส่งมอบสินค้าเรียบร้อยแล้ว! เปลี่ยนสถานะเป็น "สำเร็จ" พร้อมส่งอีเมลและ Discord Log แล้ว</div>`;
-    } else if (!isPickup) {
-      alertHtml = `<div class="pickup-alert danger">⚠️ ออเดอร์นี้เลือก "ส่งไปรษณีย์" (ไม่ใช่รับเองที่คณะ) กรุณาตรวจสอบก่อนดำเนินการ</div>`;
-    } else if (isCancelled) {
-      alertHtml = `<div class="pickup-alert danger">❌ คำสั่งซื้อนี้ถูก "ยกเลิก" แล้ว ไม่สามารถส่งมอบสินค้าได้</div>`;
-    } else if (isCompleted) {
-      alertHtml = `<div class="pickup-alert warn">ℹ️ คำสั่งซื้อนี้ถูกยืนยันรับสินค้าไปแล้ว (สถานะ: สำเร็จ)</div>`;
-    } else if (order.status === "pending") {
-      alertHtml = `<div class="pickup-alert warn">⏳ คำสั่งซื้อนี้ยังอยู่ในสถานะ "รอตรวจสลิป" กรุณาเช็กการชำระเงินก่อนส่งมอบ</div>`;
-    } else {
-      alertHtml = `<div class="pickup-alert ok">✓ พร้อมตรวจสอบและส่งมอบสินค้า (รับเองที่คณะ)</div>`;
-    }
+    if (justConfirmed) alertHtml = `<div class="pickup-alert ok">✓ ยืนยันรับสินค้าแล้ว — สถานะเปลี่ยนเป็น "สำเร็จ"</div>`;
+    else if (!isPickup) alertHtml = `<div class="pickup-alert danger">⚠️ ออเดอร์นี้เป็น "ส่งไปรษณีย์" ไม่ใช่รับที่คณะ</div>`;
+    else if (isCancelled) alertHtml = `<div class="pickup-alert danger">❌ คำสั่งซื้อนี้ถูกยกเลิกแล้ว</div>`;
+    else if (isCompleted) alertHtml = `<div class="pickup-alert warn">ℹ️ รับสินค้าไปแล้ว (สำเร็จ)</div>`;
+    else if (order.status === "pending") alertHtml = `<div class="pickup-alert warn">⏳ สถานะยังรอตรวจสลิป</div>`;
 
     const itemsHtml = items.map((item) => `
       <div class="pickup-item-row">
-        ${item.image ? `<img src="${esc(item.image)}" alt="${esc(item.name || "")}">` : `<div style="width:56px;height:62px;display:grid;place-items:center;border:1px solid #333;font-weight:700">C4C</div>`}
+        ${item.image ? `<img src="${esc(item.image)}" alt="">` : `<div style="width:48px;height:54px;display:grid;place-items:center;border:1px solid #333;font-size:11px;font-weight:700">C4C</div>`}
         <div>
-          <strong style="font-size:16px;display:block">${esc(item.name || "สินค้า C4C")}</strong>
-          <span class="secondary">${item.sku ? `รหัสสินค้า: ${esc(item.sku)}` : esc(item.handle || "")}${item.addon?.name ? ` · แอดออน: ${esc(item.addon.name)}` : ""}</span>
-          <div style="margin-top:6px"><span class="pickup-size-badge">ไซซ์ ${esc(item.size || "-")}</span><span class="pickup-qty-badge">× ${Number(item.quantity || 0)} ชิ้น</span></div>
+          <strong style="font-size:15px;display:block">${esc(item.name || "สินค้า C4C")}</strong>
+          <div style="margin-top:4px"><span class="pickup-size-badge">${esc(item.size || "-")}</span><span class="pickup-qty-badge">× ${Number(item.quantity || 0)}</span>${item.addon?.name ? `<span class="secondary" style="display:inline;margin-left:6px">+ ${esc(item.addon.name)}</span>` : ""}</div>
         </div>
-        <strong>${money(Number(item.price || 0) * Number(item.quantity || 0), order.currency)}</strong>
+        <strong style="font-size:14px">${money(Number(item.price || 0) * Number(item.quantity || 0), order.currency)}</strong>
       </div>`).join("");
 
     const canConfirm = !isCancelled && !isCompleted;
     panel.innerHTML = `
-      <div class="panel-heading" style="margin-bottom:12px">
-        <div>
-          <p class="eyebrow">ORDER VERIFICATION</p>
-          <h2>#${esc(order.order_number || "")}</h2>
+      <div class="pickup-card">
+        <div class="pickup-card-head">
+          <div>
+            <h3>${esc(order.customer_name || "ลูกค้า")}</h3>
+            <div class="pickup-card-meta">#${esc(order.order_number || "")} · ${esc(order.phone || "—")} · ${totalQty} ชิ้น (${money(order.total, order.currency)})</div>
+          </div>
+          <span class="status-tag ${esc(order.status)}">${esc(labels[order.status] || order.status)}</span>
         </div>
-        <span class="status-tag ${esc(order.status)}">${esc(labels[order.status] || order.status)}</span>
-      </div>
-      ${alertHtml}
-      <div class="pickup-customer">
-        <div class="detail-block"><small>ชื่อลูกค้า</small><p><strong style="font-size:17px">${esc(order.customer_name || "—")}</strong></p></div>
-        <div class="detail-block"><small>เบอร์โทรศัพท์ / อีเมล</small><p>${esc(order.phone || "—")}<span class="secondary">${esc(order.customer_email || "")}</span></p></div>
-        <div class="detail-block"><small>วิธีรับสินค้า</small><p>${isPickup ? "รับเองที่คณะ" : "ส่งไปรษณีย์"}</p></div>
-        <div class="detail-block"><small>ยอดรวม (${totalQty} ชิ้น)</small><p><strong>${money(order.total, order.currency)}</strong></p></div>
-      </div>
-      <p class="eyebrow" style="margin:14px 0 6px">รายการสินค้าที่ต้องส่งมอบ (${totalQty} ชิ้น)</p>
-      <div class="pickup-items">${itemsHtml || "<div class='empty-state'>ไม่มีรายการสินค้า</div>"}</div>
-      ${order.admin_note ? `<div class="detail-block"><small>หมายเหตุแอดมิน</small><p>${esc(order.admin_note)}</p></div>` : ""}
-      <div class="pickup-actions">
-        ${canConfirm ? `<button type="button" id="pickup-confirm-btn" class="pink-button"><i data-lucide="check-circle-2" aria-hidden="true"></i> ยืนยันส่งมอบสินค้า (เปลี่ยนสถานะเป็นสำเร็จ)</button>` : ""}
-        <button type="button" id="pickup-next-btn" class="outline-button"><i data-lucide="qr-code" aria-hidden="true"></i> สแกนรายการถัดไป</button>
+        ${alertHtml}
+        <div class="pickup-items">${itemsHtml}</div>
+        <div class="pickup-actions">
+          ${canConfirm ? `<button type="button" id="pickup-confirm-btn" class="pink-button"><i data-lucide="check-circle-2" aria-hidden="true"></i> ยืนยันรับสินค้า (สำเร็จ)</button>` : ""}
+          <button type="button" id="pickup-next-btn" class="outline-button"><i data-lucide="qr-code" aria-hidden="true"></i> สแกนต่อ</button>
+        </div>
       </div>`;
     renderIcons(panel);
 
     $("#pickup-confirm-btn")?.addEventListener("click", async () => {
       const btn = $("#pickup-confirm-btn");
       btn.disabled = true;
-      btn.textContent = "กำลังยืนยันและอัปเดตสถานะ…";
+      btn.textContent = "กำลังยืนยัน…";
       try {
         const result = await api(`/api/admin/orders/${encodeURIComponent(order.id)}`, {
           method: "PATCH",
@@ -770,12 +779,13 @@
             sendEmail: true,
           }),
         });
-        upsertLocalOrder(result.order || { ...order, status: "completed" });
-        renderPickupResult(result.order || { ...order, status: "completed" }, true);
+        const updated = result.order || { ...order, status: "completed" };
+        upsertLocalOrder(updated);
+        renderPickupResult(updated, true);
         status(`ยืนยันรับสินค้า #${order.order_number} เรียบร้อยแล้ว`);
       } catch (error) {
         btn.disabled = false;
-        btn.innerHTML = `<i data-lucide="check-circle-2" aria-hidden="true"></i> ยืนยันส่งมอบสินค้า (เปลี่ยนสถานะเป็นสำเร็จ)`;
+        btn.innerHTML = `<i data-lucide="check-circle-2" aria-hidden="true"></i> ยืนยันรับสินค้า (สำเร็จ)`;
         renderIcons(btn);
         status(error.message, true);
       }
@@ -783,21 +793,37 @@
 
     $("#pickup-next-btn")?.addEventListener("click", () => {
       $("#pickup-code-input").value = "";
-      $("#pickup-code-input").focus();
-      panel.innerHTML = `<div class="empty-state"><p style="margin:0 0 6px;color:var(--white);font-weight:600">พร้อมสำหรับรายการถัดไป</p><p style="margin:0">กดเปิดกล้องสแกน QR หรือกรอกรหัสคำสั่งซื้อใหม่ได้เลย</p></div>`;
+      panel.innerHTML = "";
+      void startPickupScanner();
     });
   }
 
   async function lookupPickupOrder(code) {
-    const clean = String(code || "").trim();
-    if (!clean) return;
+    const clean = String(code || "").trim().replace(/^#/, "").replace(/^C4C-PICKUP:/i, "").trim().toUpperCase();
+    if (clean.length < 4) { status("กรุณากรอกอย่างน้อย 4 ตัวอักษร", true); return; }
     const panel = $("#pickup-result");
-    panel.innerHTML = `<div class="empty-state">กำลังค้นหาคำสั่งซื้อ ${esc(clean)}…</div>`;
+
+    // Instant 0ms lookup from already-loaded state.orders first
+    const exactLocal = state.orders.find((o) => String(o.order_number || "").toUpperCase() === clean);
+    if (exactLocal) { renderPickupResult(exactLocal, false); return; }
+    const suffixLocal = state.orders.filter((o) => String(o.order_number || "").toUpperCase().endsWith(clean));
+    if (suffixLocal.length === 1) { renderPickupResult(suffixLocal[0], false); return; }
+    if (suffixLocal.length > 1) {
+      panel.innerHTML = `<div class="pickup-card"><div class="pickup-alert warn" style="margin:0">พบ ${suffixLocal.length} รายการที่ลงท้ายด้วย "${esc(clean)}" เลือกรายการที่ต้องการ:</div><div class="pickup-match-list">${suffixLocal.map((o) => `<button type="button" class="pickup-match-btn" data-pick-id="${esc(o.id)}"><span><strong>${esc(o.customer_name)}</strong><span class="secondary">#${esc(o.order_number)}</span></span><span class="status-tag ${esc(o.status)}">${esc(labels[o.status] || o.status)}</span></button>`).join("")}</div></div>`;
+      panel.querySelectorAll("[data-pick-id]").forEach((btn) => btn.addEventListener("click", () => {
+        const chosen = suffixLocal.find((o) => o.id === btn.dataset.pickId);
+        if (chosen) renderPickupResult(chosen, false);
+      }));
+      return;
+    }
+
+    panel.innerHTML = `<div class="pickup-card"><div class="empty-state" style="padding:18px">กำลังค้นหา ${esc(clean)}…</div></div>`;
     try {
       const result = await api(`/api/admin/pickup/lookup?code=${encodeURIComponent(clean)}`);
+      upsertLocalOrder(result.order);
       renderPickupResult(result.order, false);
     } catch (error) {
-      panel.innerHTML = `<div class="pickup-alert danger" style="margin:0">❌ ${esc(error.message)}</div>`;
+      panel.innerHTML = `<div class="pickup-alert danger">❌ ${esc(error.message)}</div>`;
       status(error.message, true);
     }
   }
