@@ -137,7 +137,7 @@
     if (document.getElementById("c4c-debug-version")) return;
     const badge = document.createElement("div");
     badge.id = "c4c-debug-version";
-    badge.textContent = "v2.5 · hex-a413";
+    badge.textContent = "v2.6 · hex-a413";
     badge.setAttribute("aria-hidden", "true");
     badge.style.cssText = "position:fixed;right:10px;bottom:8px;z-index:40;padding:2px 7px;border:1px solid rgba(255,255,255,0.14);background:rgba(10,10,12,0.68);color:rgba(243,240,233,0.58);font:500 10px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:0.06em;pointer-events:none;user-select:none;backdrop-filter:blur(4px)";
     document.body.append(badge);

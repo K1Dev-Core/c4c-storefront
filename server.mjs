@@ -1244,7 +1244,22 @@ async function handleRequest(request, response) {
       if (!supabaseConfigured()) { sendJson(response, 200, { orders: await readLocalOrders(), storage: "local" }); return; }
       const { data, error } = await getServiceClient().from("orders").select("*").order("created_at", { ascending: false }).limit(1000);
       if (error) { sendJson(response, 503, { error: "อ่านคำสั่งซื้อไม่ได้ ตรวจว่ารันไฟล์ supabase/orders.sql แล้ว" }); return; }
-      sendJson(response, 200, { orders: data || [], storage: "supabase" });
+      const orders = data || [];
+      const slipPaths = [...new Set(orders.map((o) => o.payment_slip_path).filter(Boolean))];
+      if (slipPaths.length) {
+        try {
+          const { data: signedList } = await getServiceClient().storage.from("c4c-payment-slips").createSignedUrls(slipPaths, 3600);
+          const urlMap = new Map((signedList || []).filter((item) => item?.path && item?.signedUrl).map((item) => [item.path, item.signedUrl]));
+          for (const order of orders) {
+            if (order.payment_slip_path && urlMap.has(order.payment_slip_path)) {
+              order.payment_slip_url = urlMap.get(order.payment_slip_path);
+            }
+          }
+        } catch (signError) {
+          console.warn("Batch slip signed URL generation failed:", signError instanceof Error ? signError.message : signError);
+        }
+      }
+      sendJson(response, 200, { orders, storage: "supabase" });
       return;
     }
     const slipRoute = url.pathname.match(/^\/api\/admin\/orders\/([0-9a-f-]{36})\/slip$/i);
@@ -1258,9 +1273,9 @@ async function handleRequest(request, response) {
         } else order = (await readLocalOrders()).find((entry) => entry.id === slipRoute[1]);
         if (!order?.payment_slip_path) { response.writeHead(404); response.end("ไม่พบสลิป"); return; }
         if (supabaseConfigured()) {
-          const { data, error } = await getServiceClient().storage.from("c4c-payment-slips").createSignedUrl(order.payment_slip_path, 60);
+          const { data, error } = await getServiceClient().storage.from("c4c-payment-slips").createSignedUrl(order.payment_slip_path, 600);
           if (error) throw error;
-          response.writeHead(302, { location: data.signedUrl, "cache-control": "no-store" }); response.end(); return;
+          response.writeHead(302, { location: data.signedUrl, "cache-control": "private, max-age=300" }); response.end(); return;
         }
         const filePath = resolve(paymentSlipsPath, basename(order.payment_slip_path));
         if (!filePath.startsWith(paymentSlipsPath + sep)) throw new Error("เส้นทางไฟล์ไม่ถูกต้อง");

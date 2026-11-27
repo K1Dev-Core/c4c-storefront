@@ -38,8 +38,61 @@
       : `<div class="empty-state">${esc(emptyText)}</div>`;
     renderIcons(element);
   };
+  const resolveSlipUrl = (order) => order?.payment_slip_url || (order?.payment_slip_path ? `/api/admin/orders/${encodeURIComponent(order.id)}/slip` : "");
+  const statusSelectHtml = (order) => `<select class="inline-status-select ${esc(order.status)}" data-quick-status="${esc(order.id)}" aria-label="เปลี่ยนสถานะ ${esc(order.order_number || "")}">${Object.entries(labels).map(([value, label]) => `<option value="${value}" ${order.status === value ? "selected" : ""}>${label}</option>`).join("")}</select>`;
+
+  function upsertLocalOrder(updated) {
+    if (!updated?.id) return;
+    const idx = state.orders.findIndex((o) => o.id === updated.id);
+    if (idx >= 0) {
+      state.orders[idx] = { ...state.orders[idx], ...updated, payment_slip_url: updated.payment_slip_url || state.orders[idx].payment_slip_url };
+    } else {
+      state.orders.unshift(updated);
+    }
+    renderOrders();
+    renderDashboard();
+    if ($("#sheet-dialog")?.open) renderSheet();
+  }
+
+  async function quickUpdateStatus(orderId, newStatus, selectEl) {
+    const order = state.orders.find((o) => o.id === orderId);
+    if (!order || order.status === newStatus) return;
+    const prevStatus = order.status;
+    order.status = newStatus;
+    if (selectEl) {
+      selectEl.className = `inline-status-select ${newStatus} is-saving`;
+      selectEl.disabled = true;
+    }
+    renderDashboard();
+    if ($("#sheet-dialog")?.open) renderSheet();
+    try {
+      const result = await api(`/api/admin/orders/${encodeURIComponent(orderId)}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          status: newStatus,
+          trackingNumber: order.tracking_number || "",
+          adminNote: order.admin_note || "",
+          sendEmail: true,
+        }),
+      });
+      upsertLocalOrder(result.order || order);
+      const mailNote = result.email?.sent ? " · ส่งอีเมลแล้ว" : "";
+      status(`อัปเดต #${order.order_number} → ${labels[newStatus] || newStatus}${mailNote}`);
+    } catch (error) {
+      order.status = prevStatus;
+      renderOrders();
+      renderDashboard();
+      if ($("#sheet-dialog")?.open) renderSheet();
+      status(error.message, true);
+    }
+  }
+
   function orderRow(order) {
-    return `<tr data-order-id="${esc(order.id)}"><td><strong>${esc(order.order_number || order.id)}</strong><span class="secondary">${date(order.created_at)}</span></td><td>${esc(order.customer_name)}<span class="secondary">${esc(order.customer_email)}</span></td><td>${(order.items || []).reduce((sum, item) => sum + Number(item.quantity || 0), 0)} ชิ้น</td><td><strong>${money(order.total, order.currency)}</strong></td><td><span class="status-tag ${esc(order.status)}">${esc(labels[order.status] || order.status)}</span></td><td><button class="table-action" data-order-open="${esc(order.id)}"><i data-lucide="file-search" aria-hidden="true"></i> รายละเอียด</button></td></tr>`;
+    const slipUrl = resolveSlipUrl(order);
+    const slipBtn = slipUrl
+      ? `<button type="button" class="table-action" data-slip-preview="${esc(slipUrl)}" data-slip-order="${esc(order.order_number || "")}" title="ดูภาพสลิปทันที"><i data-lucide="image" aria-hidden="true"></i> สลิป</button>`
+      : "";
+    return `<tr data-order-id="${esc(order.id)}"><td><strong>${esc(order.order_number || order.id)}</strong><span class="secondary">${date(order.created_at)}</span></td><td>${esc(order.customer_name)}<span class="secondary">${esc(order.customer_email)}</span></td><td>${(order.items || []).reduce((sum, item) => sum + Number(item.quantity || 0), 0)} ชิ้น</td><td><strong>${money(order.total, order.currency)}</strong></td><td>${statusSelectHtml(order)}</td><td><span class="row-actions">${slipBtn}<button type="button" class="table-action" data-order-open="${esc(order.id)}"><i data-lucide="file-search" aria-hidden="true"></i> รายละเอียด</button></span></td></tr>`;
   }
   function updateSalesPills({ syncContentToggle = true } = {}) {
     const enabled = state.settings.sellingEnabled !== false;
@@ -96,9 +149,25 @@
     try { const result = await api("/api/admin/users"); state.users = result.users || []; renderUsers(); renderDashboard(); }
     catch (error) { renderTable($("#users-table"), [], [], error.message); $("#user-count").textContent = ""; }
   }
-  async function loadOrders() {
-    try { const result = await api("/api/admin/orders"); state.orders = result.orders || []; renderOrders(); renderDashboard(); }
-    catch (error) { renderTable($("#orders-table"), [], [], error.message); renderTable($("#recent-orders"), [], [], error.message); $("#order-count").textContent = ""; }
+  let lastOrdersSignature = "";
+  async function loadOrders({ silent = false } = {}) {
+    try {
+      const result = await api("/api/admin/orders");
+      const incoming = result.orders || [];
+      const sig = incoming.map((o) => `${o.id}:${o.status}:${o.updated_at || ""}:${o.tracking_number || ""}:${o.admin_note || ""}`).join("|");
+      if (silent && sig === lastOrdersSignature) return;
+      lastOrdersSignature = sig;
+      state.orders = incoming;
+      renderOrders();
+      renderDashboard();
+      if ($("#sheet-dialog")?.open) renderSheet();
+    } catch (error) {
+      if (!silent) {
+        renderTable($("#orders-table"), [], [], error.message);
+        renderTable($("#recent-orders"), [], [], error.message);
+        $("#order-count").textContent = "";
+      }
+    }
   }
   function fillContentForm() {
     const fields = { announcement: "content-announcement", heroTitle: "content-hero-title", heroCopy: "content-hero-copy", slogan: "content-slogan", about: "content-about", socialText: "content-social", bankName: "content-bank-name", bankAccountName: "content-bank-account-name", bankAccountNumber: "content-bank-account-number", shippingFee: "content-shipping-fee" };
@@ -248,7 +317,7 @@
     const address = order.shipping_address || {};
     const lines = (order.items || []).map((item) => `<div class="item-line"><span><strong>${esc(item.name)}</strong><span class="secondary">${esc(item.sku || item.handle)} · ไซซ์ ${esc(item.size)}${item.addon?.name ? ` · ${esc(item.addon.name)}` : ""} · ${item.quantity} ชิ้น</span></span><strong>${money(Number(item.price) * Number(item.quantity), order.currency)}</strong></div>`).join("");
     const fulfillment = order.fulfillment_method === "shipping" ? "ส่งไปรษณีย์" : "รับเองที่คณะ";
-    const slipUrl = order.payment_slip_path ? `/api/admin/orders/${encodeURIComponent(order.id)}/slip` : "";
+    const slipUrl = resolveSlipUrl(order);
     const slip = slipUrl
       ? `<div class="slip-preview-wrap">
           <button type="button" class="slip-preview-trigger" data-slip-preview="${esc(slipUrl)}" data-slip-order="${esc(order.order_number || "")}" title="คลิกเพื่อดูภาพขนาดเต็ม">
@@ -274,20 +343,28 @@
     $("#save-order").addEventListener("click", async () => {
       try {
         const sendEmail = Boolean($("#edit-order-send-email")?.checked);
+        const saveBtn = $("#save-order");
+        saveBtn.disabled = true;
+        saveBtn.textContent = "กำลังบันทึก…";
         const result = await api(`/api/admin/orders/${encodeURIComponent(order.id)}`, { method: "PATCH", body: JSON.stringify({ status: $("#edit-order-status").value, trackingNumber: $("#edit-order-tracking").value.trim(), adminNote: $("#edit-order-note").value.trim(), sendEmail }) });
-        $("#order-dialog").close(); await loadOrders();
+        $("#order-dialog").close();
+        upsertLocalOrder(result.order);
         if (sendEmail && result.email?.sent) status("อัปเดตคำสั่งซื้อและส่งอีเมลแจ้งลูกค้าแล้ว");
         else if (sendEmail && result.email?.reason === "missing_api_key") status("อัปเดตคำสั่งซื้อแล้ว (ตั้งค่า RESEND_API_KEY เพื่อเปิดส่งอีเมล)");
         else if (sendEmail && result.email && !result.email.sent) status(`อัปเดตคำสั่งซื้อแล้ว (ส่งอีเมลไม่สำเร็จ: ${result.email.reason || "ไม่ทราบสาเหตุ"})`, true);
         else status("อัปเดตคำสั่งซื้อแล้ว");
-      } catch (error) { status(error.message, true); }
+      } catch (error) {
+        const saveBtn = $("#save-order");
+        if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = "บันทึกคำสั่งซื้อ"; }
+        status(error.message, true);
+      }
     });
   }
   const sheetState = { tab: "orders", sortKey: "created_at", sortDir: "desc" };
   const sheetOrderColumns = [
     { key: "order_number", label: "เลขคำสั่งซื้อ" },
     { key: "created_at", label: "วันที่สั่งซื้อ", format: (v) => date(v) },
-    { key: "status_label", label: "สถานะ", rawHtml: (row) => `<span class="status-tag ${esc(row.status)}">${esc(row.status_label)}</span>` },
+    { key: "status_label", label: "สถานะ", rawHtml: (row) => statusSelectHtml(row) },
     { key: "customer_name", label: "ชื่อลูกค้า" },
     { key: "customer_email", label: "อีเมล (Google)" },
     { key: "phone", label: "โทรศัพท์" },
@@ -548,6 +625,7 @@
     catch (error) { status(error.message, true); }
   });
   document.addEventListener("click", (event) => {
+    if (event.target.closest("[data-quick-status]")) return;
     const slipTrigger = event.target.closest("[data-slip-preview]");
     if (slipTrigger) {
       const url = slipTrigger.dataset.slipPreview;
@@ -692,7 +770,7 @@
             sendEmail: true,
           }),
         });
-        await loadOrders();
+        upsertLocalOrder(result.order || { ...order, status: "completed" });
         renderPickupResult(result.order || { ...order, status: "completed" }, true);
         status(`ยืนยันรับสินค้า #${order.order_number} เรียบร้อยแล้ว`);
       } catch (error) {
@@ -728,6 +806,24 @@
   $("#pickup-lookup-form").addEventListener("submit", (event) => {
     event.preventDefault();
     void lookupPickupOrder($("#pickup-code-input").value);
+  });
+
+  document.addEventListener("change", (event) => {
+    const quick = event.target.closest("[data-quick-status]");
+    if (quick) void quickUpdateStatus(quick.dataset.quickStatus, quick.value, quick);
+  });
+
+  setInterval(() => {
+    if (document.visibilityState !== "visible") return;
+    if (state.currentView === "orders" || state.currentView === "dashboard" || $("#sheet-dialog")?.open) {
+      void loadOrders({ silent: true });
+    }
+  }, 25000);
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && (state.currentView === "orders" || state.currentView === "dashboard" || $("#sheet-dialog")?.open)) {
+      void loadOrders({ silent: true });
+    }
   });
 
   $("#order-dialog").addEventListener("click", (event) => { if (event.target === $("#order-dialog")) $("#order-dialog").close(); });
