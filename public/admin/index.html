@@ -18,6 +18,7 @@
       <nav class="nav" aria-label="เมนูหลังบ้าน">
         <button data-view="dashboard" class="nav-item active"><i data-lucide="layout-dashboard" aria-hidden="true"></i> ภาพรวม</button>
         <button data-view="orders" class="nav-item"><i data-lucide="receipt-text" aria-hidden="true"></i> คำสั่งซื้อ <b id="nav-orders">0</b></button>
+        <button data-view="analytics" class="nav-item"><i data-lucide="bar-chart-3" aria-hidden="true"></i> สถิติสินค้า</button>
         <button data-view="pickup" class="nav-item"><i data-lucide="qr-code" aria-hidden="true"></i> สแกนรับสินค้า</button>
         <button data-view="products" class="nav-item"><i data-lucide="package" aria-hidden="true"></i> สินค้า</button>
         <button data-view="users" class="nav-item"><i data-lucide="users-round" aria-hidden="true"></i> ผู้ใช้และสิทธิ์</button>
@@ -50,6 +51,39 @@
             <div id="pickup-reader"></div>
           </div>
           <div id="pickup-result" class="pickup-result-slot"></div>
+        </div>
+      </section>
+      <section class="view" id="view-analytics">
+        <div class="section-toolbar">
+          <div>
+            <p class="eyebrow">SALES ANALYTICS</p>
+            <h2>สถิติสินค้าและยอดขาย</h2>
+          </div>
+          <div class="toolbar-buttons">
+            <select id="analytics-scope" class="select" aria-label="ขอบเขตข้อมูลสถิติ">
+              <option value="paid">เฉพาะที่ชำระแล้ว</option>
+              <option value="all_active">รวมรอตรวจสลิป (ไม่รวมยกเลิก)</option>
+            </select>
+          </div>
+        </div>
+        <div id="analytics-kpis" class="stat-grid"></div>
+        <div class="analytics-grid">
+          <article class="panel">
+            <div class="panel-heading"><div><p class="eyebrow">UNITS SOLD</p><h2>จำนวนที่ขายได้แต่ละสินค้า</h2></div><span id="analytics-units-total" class="muted"></span></div>
+            <div id="analytics-qty-chart" class="bar-chart"></div>
+          </article>
+          <article class="panel">
+            <div class="panel-heading"><div><p class="eyebrow">REVENUE BY PRODUCT</p><h2>ยอดขายแต่ละสินค้า (บาท)</h2></div><span id="analytics-rev-total" class="muted"></span></div>
+            <div id="analytics-rev-chart" class="bar-chart"></div>
+          </article>
+          <article class="panel">
+            <div class="panel-heading"><div><p class="eyebrow">TOP BUYERS</p><h2>Top ลูกค้าที่ซื้อมากที่สุด</h2></div><span class="muted">เรียงตามยอดซื้อรวม</span></div>
+            <div id="analytics-top-buyers" class="top-buyers-list"></div>
+          </article>
+          <article class="panel">
+            <div class="panel-heading"><div><p class="eyebrow">SIZE BREAKDOWN</p><h2>สรุปจำนวนแยกตามไซซ์</h2></div><span id="analytics-addon-note" class="muted"></span></div>
+            <div id="analytics-size-chart" class="bar-chart"></div>
+          </article>
         </div>
       </section>
       <footer class="app-footer"><span>C4C STORE · COMSCI MSU CLUB</span><span>ADMIN CONSOLE / 2026</span></footer>

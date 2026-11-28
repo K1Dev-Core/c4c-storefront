@@ -51,6 +51,7 @@
     }
     renderOrders();
     renderDashboard();
+    if (state.currentView === "analytics") renderAnalytics();
     if ($("#sheet-dialog")?.open) renderSheet();
   }
 
@@ -82,6 +83,7 @@
       order.status = prevStatus;
       renderOrders();
       renderDashboard();
+      if (state.currentView === "analytics") renderAnalytics();
       if ($("#sheet-dialog")?.open) renderSheet();
       status(error.message, true);
     }
@@ -160,6 +162,7 @@
       state.orders = incoming;
       renderOrders();
       renderDashboard();
+      if (state.currentView === "analytics") renderAnalytics();
       if ($("#sheet-dialog")?.open) renderSheet();
     } catch (error) {
       if (!silent) {
@@ -211,12 +214,13 @@
     state.currentView = view;
     $$(".view").forEach((node) => node.classList.toggle("active", node.id === `view-${view}`));
     $$(".nav-item").forEach((node) => node.classList.toggle("active", node.dataset.view === view));
-    const titles = { dashboard: "ภาพรวมร้าน", orders: "คำสั่งซื้อ", pickup: "สแกนรับสินค้า", products: "จัดการสินค้า", users: "ผู้ใช้และสิทธิ์", content: "ข้อความหน้าร้าน" };
+    const titles = { dashboard: "ภาพรวมร้าน", orders: "คำสั่งซื้อ", analytics: "สถิติสินค้า", pickup: "สแกนรับสินค้า", products: "จัดการสินค้า", users: "ผู้ใช้และสิทธิ์", content: "ข้อความหน้าร้าน" };
     $("#page-title").textContent = titles[view] || titles.dashboard;
     history.replaceState(null, "", `/admin${view === "dashboard" ? "" : `?tab=${view}`}`);
     $("#sidebar").classList.remove("open");
     if (view !== "pickup") void stopPickupScanner();
     if (view === "orders") loadOrders();
+    if (view === "analytics") renderAnalytics();
     if (view === "users") loadUsers();
   }
   function openProduct(product = null) {
@@ -834,6 +838,117 @@
     void lookupPickupOrder($("#pickup-code-input").value);
   });
 
+  const SIZE_ORDER = ["XS", "S", "M", "L", "XL", "2XL", "3XL", "4XL", "5XL", "6XL"];
+  function renderAnalytics() {
+    const scope = $("#analytics-scope")?.value || "paid";
+    const validStatuses = scope === "all_active"
+      ? ["pending", "paid", "processing", "shipped", "completed"]
+      : ["paid", "processing", "shipped", "completed"];
+    const orders = state.orders.filter((o) => validStatuses.includes(o.status));
+
+    const productStats = new Map();
+    const sizeStats = new Map();
+    const buyerStats = new Map();
+    let totalUnits = 0;
+    let totalProductRev = 0;
+    let totalShipping = 0;
+    let totalGross = 0;
+    let totalAddons = 0;
+    let pickupCount = 0;
+    let shippingCount = 0;
+
+    for (const order of orders) {
+      const orderTotal = Number(order.total || 0);
+      const shipFee = Number(order.shipping_fee || 0);
+      totalGross += orderTotal;
+      totalShipping += shipFee;
+      if (order.fulfillment_method === "shipping") shippingCount += 1;
+      else pickupCount += 1;
+
+      const buyerKey = (order.customer_email || order.customer_name || order.id).toLowerCase();
+      const buyer = buyerStats.get(buyerKey) || { name: order.customer_name || "ลูกค้า", email: order.customer_email || "", orders: 0, qty: 0, total: 0 };
+      buyer.orders += 1;
+      buyer.total += orderTotal;
+
+      for (const item of order.items || []) {
+        const qty = Number(item.quantity || 0);
+        const lineRev = Number(item.price || 0) * qty;
+        totalUnits += qty;
+        totalProductRev += lineRev;
+        buyer.qty += qty;
+        if (item.addon?.name) totalAddons += qty;
+
+        const pKey = item.name || item.handle || "สินค้า C4C";
+        const pStat = productStats.get(pKey) || { name: pKey, qty: 0, revenue: 0 };
+        pStat.qty += qty;
+        pStat.revenue += lineRev;
+        productStats.set(pKey, pStat);
+
+        const sizeKey = String(item.size || "-").toUpperCase();
+        sizeStats.set(sizeKey, (sizeStats.get(sizeKey) || 0) + qty);
+      }
+      buyerStats.set(buyerKey, buyer);
+    }
+
+    const avgOrder = orders.length ? totalGross / orders.length : 0;
+    $("#analytics-kpis").innerHTML = `
+      <article class="stat-card"><span>ยอดขายรวม</span><strong>${money(totalGross)}</strong><small>ค่าสินค้า ${money(totalProductRev)} · ค่าส่ง ${money(totalShipping)}</small></article>
+      <article class="stat-card"><span>เสื้อที่ขายได้</span><strong>${totalUnits.toLocaleString("th-TH")} ตัว</strong><small>แอดออนริสแบนด์ ${totalAddons.toLocaleString("th-TH")} ชิ้น</small></article>
+      <article class="stat-card"><span>จำนวนคำสั่งซื้อ</span><strong>${orders.length.toLocaleString("th-TH")}</strong><small>รับที่คณะ ${pickupCount} · ไปรษณีย์ ${shippingCount}</small></article>
+      <article class="stat-card"><span>ยอดเฉลี่ยต่อบิล</span><strong>${money(avgOrder)}</strong><small>${scope === "paid" ? "เฉพาะรายการที่ชำระแล้ว" : "รวมรายการรอตรวจสลิป"}</small></article>`;
+
+    const byQty = [...productStats.values()].sort((a, b) => b.qty - a.qty);
+    const maxQty = byQty[0]?.qty || 1;
+    $("#analytics-units-total").textContent = `รวม ${totalUnits.toLocaleString("th-TH")} ตัว`;
+    $("#analytics-qty-chart").innerHTML = byQty.length
+      ? byQty.map((p) => {
+          const pct = Math.max(4, Math.round((p.qty / maxQty) * 100));
+          const share = totalUnits ? Math.round((p.qty / totalUnits) * 100) : 0;
+          return `<div class="bar-row"><div class="bar-meta"><span class="bar-label" title="${esc(p.name)}">${esc(p.name)}</span><span class="bar-val"><strong>${p.qty} ตัว</strong> (${share}%)</span></div><div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div></div>`;
+        }).join("")
+      : `<div class="empty-state">ยังไม่มีข้อมูลยอดขาย</div>`;
+
+    const byRev = [...productStats.values()].sort((a, b) => b.revenue - a.revenue);
+    const maxRev = byRev[0]?.revenue || 1;
+    $("#analytics-rev-total").textContent = money(totalProductRev);
+    $("#analytics-rev-chart").innerHTML = byRev.length
+      ? byRev.map((p) => {
+          const pct = Math.max(4, Math.round((p.revenue / maxRev) * 100));
+          return `<div class="bar-row"><div class="bar-meta"><span class="bar-label" title="${esc(p.name)}">${esc(p.name)}</span><span class="bar-val"><strong>${money(p.revenue)}</strong> (${p.qty} ตัว)</span></div><div class="bar-track"><div class="bar-fill green" style="width:${pct}%"></div></div></div>`;
+        }).join("")
+      : `<div class="empty-state">ยังไม่มีข้อมูลยอดขาย</div>`;
+
+    const topBuyers = [...buyerStats.values()].sort((a, b) => b.total - a.total || b.qty - a.qty).slice(0, 10);
+    $("#analytics-top-buyers").innerHTML = topBuyers.length
+      ? topBuyers.map((b, i) => `
+          <div class="buyer-row ${i < 3 ? `top-${i + 1}` : ""}">
+            <span class="buyer-rank">${i + 1}</span>
+            <div style="min-width:0"><div class="buyer-name">${esc(b.name)}</div><div class="buyer-sub">${esc(b.email)}</div></div>
+            <div class="buyer-total"><strong>${money(b.total)}</strong><span>${b.qty} ตัว · ${b.orders} ออเดอร์</span></div>
+          </div>`).join("")
+      : `<div class="empty-state">ยังไม่มีข้อมูลผู้ซื้อ</div>`;
+
+    const sizes = [...sizeStats.entries()].sort((a, b) => {
+      const ia = SIZE_ORDER.indexOf(a[0]);
+      const ib = SIZE_ORDER.indexOf(b[0]);
+      if (ia >= 0 && ib >= 0) return ia - ib;
+      if (ia >= 0) return -1;
+      if (ib >= 0) return 1;
+      return a[0].localeCompare(b[0]);
+    });
+    const maxSizeQty = Math.max(1, ...sizes.map(([, q]) => q));
+    $("#analytics-addon-note").textContent = `ริสแบนด์ ${totalAddons} ชิ้น`;
+    $("#analytics-size-chart").innerHTML = sizes.length
+      ? sizes.map(([size, qty]) => {
+          const pct = Math.max(4, Math.round((qty / maxSizeQty) * 100));
+          const share = totalUnits ? Math.round((qty / totalUnits) * 100) : 0;
+          return `<div class="bar-row"><div class="bar-meta"><span class="bar-label">ไซซ์ ${esc(size)}</span><span class="bar-val"><strong>${qty} ตัว</strong> (${share}%)</span></div><div class="bar-track"><div class="bar-fill blue" style="width:${pct}%"></div></div></div>`;
+        }).join("")
+      : `<div class="empty-state">ยังไม่มีข้อมูลไซซ์</div>`;
+  }
+
+  $("#analytics-scope")?.addEventListener("change", renderAnalytics);
+
   document.addEventListener("change", (event) => {
     const quick = event.target.closest("[data-quick-status]");
     if (quick) void quickUpdateStatus(quick.dataset.quickStatus, quick.value, quick);
@@ -841,13 +956,13 @@
 
   setInterval(() => {
     if (document.visibilityState !== "visible") return;
-    if (state.currentView === "orders" || state.currentView === "dashboard" || $("#sheet-dialog")?.open) {
+    if (state.currentView === "orders" || state.currentView === "dashboard" || state.currentView === "analytics" || $("#sheet-dialog")?.open) {
       void loadOrders({ silent: true });
     }
   }, 25000);
 
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible" && (state.currentView === "orders" || state.currentView === "dashboard" || $("#sheet-dialog")?.open)) {
+    if (document.visibilityState === "visible" && (state.currentView === "orders" || state.currentView === "dashboard" || state.currentView === "analytics" || $("#sheet-dialog")?.open)) {
       void loadOrders({ silent: true });
     }
   });
@@ -859,5 +974,5 @@
   const initialTab = new URLSearchParams(location.search).get("tab");
   if (initialTab && $(`#view-${initialTab}`)) switchView(initialTab);
   connectLiveStorefront();
-  Promise.all([loadCore(), loadUsers(), loadOrders()]).then(renderDashboard);
+  Promise.all([loadCore(), loadUsers(), loadOrders()]).then(() => { renderDashboard(); renderAnalytics(); });
 })();

@@ -1039,9 +1039,9 @@ async function handleRequest(request, response) {
     return;
   }
 
-  if (["/admin", "/admin/products", "/admin/users", "/admin/orders", "/admin/content", "/admin/pickup"].includes(url.pathname)) {
+  if (["/admin", "/admin/products", "/admin/users", "/admin/orders", "/admin/content", "/admin/pickup", "/admin/analytics"].includes(url.pathname)) {
     if (!(await hasAdminAccess(request, response))) { response.writeHead(302, { location: "/account?admin=required", "cache-control": "no-store" }); response.end(); return; }
-    const tab = { "/admin/products": "products", "/admin/users": "users", "/admin/orders": "orders", "/admin/content": "content", "/admin/pickup": "pickup" }[url.pathname];
+    const tab = { "/admin/products": "products", "/admin/users": "users", "/admin/orders": "orders", "/admin/content": "content", "/admin/pickup": "pickup", "/admin/analytics": "analytics" }[url.pathname];
     if (tab) { response.writeHead(302, { location: `/admin?tab=${tab}`, "cache-control": "no-store, max-age=0" }); response.end(); return; }
     sendHtml(response, 200, await readFile(resolve(publicRoot, "admin/index.html"), "utf8"));
     return;
