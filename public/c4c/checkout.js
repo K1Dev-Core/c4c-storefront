@@ -161,17 +161,21 @@
     const area = $("#slip-upload-area");
     if (!state.slip) {
       area.innerHTML = `<label class="slip-label" for="slip-file">
-        <input id="slip-file" type="file" accept="image/jpeg,image/png,image/webp">
+        <input id="slip-file" type="file" accept="image/*,.heic,.heif,.jfif,.avif,.bmp,.gif,.pdf">
         <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M16 21V4m0 0-7 7m7-7 7 7M5 19v8h22v-8"/></svg>
-        <strong>เลือกภาพสลิป</strong><small>JPG, PNG หรือ WEBP · ไม่เกิน 6 MB</small>
+        <strong>เลือกภาพสลิป</strong><small>รองรับไฟล์ภาพทุกชนิด (JPG, PNG, WEBP, HEIC, GIF, PDF) · ย่อขนาดให้อัตโนมัติ</small>
       </label>`;
       $("#slip-file").addEventListener("change", readSlip);
       return;
     }
+    const isPdf = state.slip.type === "application/pdf";
+    const previewHtml = isPdf
+      ? `<div class="slip-preview" style="display:grid;place-items:center;background:#18181c;color:#fc44a1;font-weight:700;font-size:13px">PDF</div>`
+      : `<img class="slip-preview" src="data:${esc(state.slip.type)};base64,${state.slip.data}" alt="ตัวอย่างสลิปที่เลือก">`;
     area.innerHTML = `<div class="slip-preview-card">
-      <img class="slip-preview" src="data:${esc(state.slip.type)};base64,${state.slip.data}" alt="ตัวอย่างสลิปที่เลือก">
-      <div class="slip-file-info"><strong>${esc(state.slip.name)}</strong><small>แนบภาพแล้ว</small></div>
-      <button class="remove-slip" type="button" id="remove-slip">ลบภาพ</button>
+      ${previewHtml}
+      <div class="slip-file-info"><strong>${esc(state.slip.name)}</strong><small>แนบหลักฐานแล้ว</small></div>
+      <button class="remove-slip" type="button" id="remove-slip">ลบไฟล์</button>
     </div>`;
     $("#remove-slip").addEventListener("click", () => {
       state.slip = null;
@@ -179,21 +183,86 @@
     });
   }
 
-  function readSlip(event) {
+  function fileToDataUrl(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ""));
+      reader.onerror = () => reject(new Error("อ่านไฟล์สลิปไม่สำเร็จ"));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function convertImageToJpeg(file) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const maxSide = 1800;
+          const scale = Math.min(1, maxSide / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+          const width = Math.max(1, Math.round((img.naturalWidth || 1) * scale));
+          const height = Math.max(1, Math.round((img.naturalHeight || 1) * scale));
+          const canvas = document.createElement("canvas");
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext("2d");
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, width, height);
+          ctx.drawImage(img, 0, 0, width, height);
+          const dataUrl = canvas.toDataURL("image/jpeg", 0.9);
+          URL.revokeObjectURL(url);
+          resolve(dataUrl);
+        } catch (err) {
+          URL.revokeObjectURL(url);
+          reject(err);
+        }
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        reject(new Error("ไม่สามารถแปลงภาพได้"));
+      };
+      img.src = url;
+    });
+  }
+
+  async function readSlip(event) {
     const file = event.target.files?.[0];
     if (!file) return;
-    if (file.size > 6 * 1024 * 1024 || !["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-      notice("เลือกภาพ JPG, PNG หรือ WEBP ขนาดไม่เกิน 6 MB");
+    if (file.size > 20 * 1024 * 1024) {
+      notice("ไฟล์ใหญ่เกินไป (กรุณาเลือกไฟล์ขนาดไม่เกิน 20 MB)");
       event.target.value = "";
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      state.slip = { name: file.name, type: file.type, data: String(reader.result).split(",")[1] };
+    const lowerName = String(file.name || "").toLowerCase();
+    const isPdf = file.type === "application/pdf" || lowerName.endsWith(".pdf");
+    try {
+      if (!isPdf) {
+        try {
+          const jpegDataUrl = await convertImageToJpeg(file);
+          const base64 = jpegDataUrl.split(",")[1] || "";
+          if (base64) {
+            state.slip = { name: file.name, type: "image/jpeg", data: base64 };
+            drawSlipUpload();
+            return;
+          }
+        } catch {
+          // Fall back to sending original file bytes (e.g. raw HEIC on non-Safari browsers)
+        }
+      }
+      if (file.size > 8 * 1024 * 1024) {
+        notice("ไฟล์นี้มีขนาดเกิน 8 MB กรุณาแคปหน้าจอสลิปแล้วอัปโหลดใหม่");
+        event.target.value = "";
+        return;
+      }
+      const dataUrl = await fileToDataUrl(file);
+      const base64 = dataUrl.split(",")[1] || "";
+      const fallbackType = isPdf ? "application/pdf" : (file.type || "image/jpeg");
+      state.slip = { name: file.name, type: fallbackType, data: base64 };
       drawSlipUpload();
-    };
-    reader.onerror = () => notice("อ่านไฟล์สลิปไม่สำเร็จ");
-    reader.readAsDataURL(file);
+    } catch {
+      notice("อ่านไฟล์สลิปไม่สำเร็จ กรุณาลองเลือกไฟล์ใหม่อีกครั้ง");
+      event.target.value = "";
+    }
   }
 
   function renderRecipient() {

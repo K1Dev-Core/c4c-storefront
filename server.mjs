@@ -150,8 +150,8 @@ async function ensurePaymentSlipBucket() {
 
       const { error: createError } = await storage.createBucket(bucketName, {
         public: false,
-        fileSizeLimit: 6 * 1024 * 1024,
-        allowedMimeTypes: ["image/jpeg", "image/png", "image/webp"],
+        fileSizeLimit: 8 * 1024 * 1024,
+        allowedMimeTypes: ["image/jpeg", "image/png", "image/webp", "image/gif", "image/bmp", "image/heic", "image/heif", "image/avif", "application/pdf"],
       });
       if (createError) {
         const { data: refreshedBuckets, error: refreshError } = await storage.listBuckets();
@@ -1129,7 +1129,7 @@ async function handleRequest(request, response) {
         sendJson(response, 401, { error: "กรุณาเข้าสู่ระบบด้วย Google ก่อนดำเนินการชำระเงิน", loginUrl: "/account?next=/checkout" });
         return;
       }
-      const payload = await readJsonBody(request, 9 * 1024 * 1024);
+      const payload = await readJsonBody(request, 12 * 1024 * 1024);
       const customerName = String(payload.customerName || "").trim().slice(0, 160);
       const googleEmail = String(authUser.email || "").trim().toLowerCase().slice(0, 254);
       const customerEmail = googleEmail || String(payload.customerEmail || "").trim().toLowerCase().slice(0, 254);
@@ -1158,19 +1158,32 @@ async function handleRequest(request, response) {
       const total = orderItems.reduce((sum, item) => sum + item.price * item.quantity, 0) + shippingFee;
       let paymentSlipPath = "";
       if (payload.paymentSlip?.data) {
-        const allowedSlipTypes = new Map([["image/jpeg", ".jpg"], ["image/png", ".png"], ["image/webp", ".webp"]]);
-        const extension = allowedSlipTypes.get(payload.paymentSlip.type);
-        if (!extension || typeof payload.paymentSlip.data !== "string") throw new Error("สลิปต้องเป็นไฟล์ JPG, PNG หรือ WEBP");
+        if (typeof payload.paymentSlip.data !== "string") throw new Error("รูปแบบไฟล์สลิปไม่ถูกต้อง");
         const slipData = Buffer.from(payload.paymentSlip.data, "base64");
-        if (!slipData.length || slipData.length > 6 * 1024 * 1024) throw new Error("สลิปต้องมีขนาดไม่เกิน 6 MB");
-        const validSignature = (payload.paymentSlip.type === "image/jpeg" && slipData.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff])))
-          || (payload.paymentSlip.type === "image/png" && slipData.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])))
-          || (payload.paymentSlip.type === "image/webp" && slipData.toString("ascii", 0, 4) === "RIFF" && slipData.toString("ascii", 8, 12) === "WEBP");
-        if (!validSignature) throw new Error("รูปแบบไฟล์สลิปไม่ถูกต้อง");
-        paymentSlipPath = `${randomUUID()}${extension}`;
+        if (!slipData.length || slipData.length > 8 * 1024 * 1024) throw new Error("สลิปต้องมีขนาดไม่เกิน 8 MB");
+        let detected = null;
+        if (slipData.length >= 3 && slipData.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]))) {
+          detected = { ext: ".jpg", mime: "image/jpeg" };
+        } else if (slipData.length >= 8 && slipData.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) {
+          detected = { ext: ".png", mime: "image/png" };
+        } else if (slipData.length >= 12 && slipData.toString("ascii", 0, 4) === "RIFF" && slipData.toString("ascii", 8, 12) === "WEBP") {
+          detected = { ext: ".webp", mime: "image/webp" };
+        } else if (slipData.length >= 6 && (slipData.toString("ascii", 0, 6) === "GIF87a" || slipData.toString("ascii", 0, 6) === "GIF89a")) {
+          detected = { ext: ".gif", mime: "image/gif" };
+        } else if (slipData.length >= 2 && slipData.toString("ascii", 0, 2) === "BM") {
+          detected = { ext: ".bmp", mime: "image/bmp" };
+        } else if (slipData.length >= 12 && slipData.toString("ascii", 4, 8) === "ftyp") {
+          const brand = slipData.toString("ascii", 8, 12);
+          if (["avif", "avis"].includes(brand)) detected = { ext: ".avif", mime: "image/avif" };
+          else if (["heic", "heix", "hevc", "hevx", "heim", "heis", "mif1", "msf1"].includes(brand)) detected = { ext: ".heic", mime: "image/heic" };
+        } else if (slipData.length >= 5 && slipData.toString("ascii", 0, 5) === "%PDF-") {
+          detected = { ext: ".pdf", mime: "application/pdf" };
+        }
+        if (!detected) throw new Error("รูปแบบไฟล์สลิปไม่ถูกต้อง (รองรับ JPG, PNG, WEBP, HEIC, AVIF, GIF, BMP, PDF)");
+        paymentSlipPath = `${randomUUID()}${detected.ext}`;
         if (supabaseConfigured()) {
           await ensurePaymentSlipBucket();
-          const { error } = await getServiceClient().storage.from("c4c-payment-slips").upload(paymentSlipPath, slipData, { contentType: payload.paymentSlip.type, upsert: false });
+          const { error } = await getServiceClient().storage.from("c4c-payment-slips").upload(paymentSlipPath, slipData, { contentType: detected.mime, upsert: false });
           if (error) throw error;
         } else {
           await mkdir(paymentSlipsPath, { recursive: true });
