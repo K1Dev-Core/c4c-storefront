@@ -52,6 +52,7 @@
     renderOrders();
     renderDashboard();
     if (state.currentView === "analytics") renderAnalytics();
+    if (state.currentView === "summary") renderSummary();
     if ($("#sheet-dialog")?.open) renderSheet();
   }
 
@@ -84,6 +85,7 @@
       renderOrders();
       renderDashboard();
       if (state.currentView === "analytics") renderAnalytics();
+      if (state.currentView === "summary") renderSummary();
       if ($("#sheet-dialog")?.open) renderSheet();
       status(error.message, true);
     }
@@ -163,6 +165,7 @@
       renderOrders();
       renderDashboard();
       if (state.currentView === "analytics") renderAnalytics();
+      if (state.currentView === "summary") renderSummary();
       if ($("#sheet-dialog")?.open) renderSheet();
     } catch (error) {
       if (!silent) {
@@ -214,12 +217,13 @@
     state.currentView = view;
     $$(".view").forEach((node) => node.classList.toggle("active", node.id === `view-${view}`));
     $$(".nav-item").forEach((node) => node.classList.toggle("active", node.dataset.view === view));
-    const titles = { dashboard: "ภาพรวมร้าน", orders: "คำสั่งซื้อ", analytics: "สถิติสินค้า", pickup: "สแกนรับสินค้า", products: "จัดการสินค้า", users: "ผู้ใช้และสิทธิ์", content: "ข้อความหน้าร้าน" };
+    const titles = { dashboard: "ภาพรวมร้าน", orders: "คำสั่งซื้อ", summary: "สรุปยอดเสื้อ", analytics: "สถิติสินค้า", pickup: "สแกนรับสินค้า", products: "จัดการสินค้า", users: "ผู้ใช้และสิทธิ์", content: "ข้อความหน้าร้าน" };
     $("#page-title").textContent = titles[view] || titles.dashboard;
     history.replaceState(null, "", `/admin${view === "dashboard" ? "" : `?tab=${view}`}`);
     $("#sidebar").classList.remove("open");
     if (view !== "pickup") void stopPickupScanner();
     if (view === "orders") loadOrders();
+    if (view === "summary") renderSummary();
     if (view === "analytics") renderAnalytics();
     if (view === "users") loadUsers();
   }
@@ -949,6 +953,236 @@
 
   $("#analytics-scope")?.addEventListener("change", renderAnalytics);
 
+  function buildProductionSummary() {
+    const scope = $("#summary-scope")?.value || "paid";
+    const methodFilter = $("#summary-method")?.value || "";
+    const validStatuses = scope === "all_active"
+      ? ["pending", "paid", "processing", "shipped", "completed"]
+      : scope === "pending_delivery"
+        ? ["paid", "processing", "shipped"]
+        : ["paid", "processing", "shipped", "completed"];
+
+    const orders = state.orders.filter((o) => {
+      if (!validStatuses.includes(o.status)) return false;
+      if (methodFilter && (o.fulfillment_method === "shipping" ? "shipping" : "pickup") !== methodFilter) return false;
+      return true;
+    });
+
+    const sizeSet = new Set(["S", "M", "L", "XL", "2XL", "3XL", "4XL", "5XL"]);
+    const matrixMap = new Map();
+    const detailMap = new Map();
+    let totalUnits = 0;
+    let totalAddons = 0;
+    let totalProductRev = 0;
+    let totalGross = 0;
+    let totalShipping = 0;
+    let crewneckUnits = 0;
+    let poloUnits = 0;
+    let otherUnits = 0;
+    let pickupOrders = 0;
+    let shippingOrders = 0;
+
+    for (const order of orders) {
+      totalGross += Number(order.total || 0);
+      totalShipping += Number(order.shipping_fee || 0);
+      if (order.fulfillment_method === "shipping") shippingOrders += 1;
+      else pickupOrders += 1;
+
+      for (const item of order.items || []) {
+        const qty = Number(item.quantity || 0);
+        if (qty <= 0) continue;
+        const name = item.name || item.handle || "สินค้า C4C";
+        const sku = item.sku || item.handle || "—";
+        const size = String(item.size || "-").toUpperCase();
+        const addonName = item.addon?.name || "";
+        const lineRev = Number(item.price || 0) * qty;
+        sizeSet.add(size);
+
+        totalUnits += qty;
+        totalProductRev += lineRev;
+        if (addonName) totalAddons += qty;
+        if (/โปโล|polo/i.test(name) || /polo/i.test(sku)) poloUnits += qty;
+        else if (/คอกลม|tee|crew/i.test(name) || /tee/i.test(sku)) crewneckUnits += qty;
+        else otherUnits += qty;
+
+        const mKey = `${name}|${sku}`;
+        const mRow = matrixMap.get(mKey) || { name, sku, sizes: {}, totalQty: 0, addons: 0, revenue: 0 };
+        mRow.sizes[size] = (mRow.sizes[size] || 0) + qty;
+        mRow.totalQty += qty;
+        if (addonName) mRow.addons += qty;
+        mRow.revenue += lineRev;
+        matrixMap.set(mKey, mRow);
+
+        const dKey = `${name}|${sku}|${size}|${addonName || "ไม่มี"}`;
+        const dRow = detailMap.get(dKey) || { name, sku, size, addon: addonName || "—", qty: 0, revenue: 0, orderNumbers: [] };
+        dRow.qty += qty;
+        dRow.revenue += lineRev;
+        if (order.order_number && !dRow.orderNumbers.includes(order.order_number)) dRow.orderNumbers.push(order.order_number);
+        detailMap.set(dKey, dRow);
+      }
+    }
+
+    const sizes = [...sizeSet].sort((a, b) => {
+      const ia = SIZE_ORDER.indexOf(a);
+      const ib = SIZE_ORDER.indexOf(b);
+      if (ia >= 0 && ib >= 0) return ia - ib;
+      if (ia >= 0) return -1;
+      if (ib >= 0) return 1;
+      return a.localeCompare(b);
+    });
+
+    const matrixRows = [...matrixMap.values()].sort((a, b) => b.totalQty - a.totalQty || a.name.localeCompare(b.name, "th"));
+    const sizeTotals = Object.fromEntries(sizes.map((s) => [s, matrixRows.reduce((sum, r) => sum + (r.sizes[s] || 0), 0)]));
+    const detailRows = [...detailMap.values()].sort((a, b) => a.name.localeCompare(b.name, "th") || (SIZE_ORDER.indexOf(a.size) - SIZE_ORDER.indexOf(b.size)) || a.size.localeCompare(b.size));
+
+    return { scope, methodFilter, orders, sizes, matrixRows, sizeTotals, detailRows, totalUnits, totalAddons, totalProductRev, totalGross, totalShipping, crewneckUnits, poloUnits, otherUnits, pickupOrders, shippingOrders };
+  }
+
+  function renderSummary() {
+    const s = buildProductionSummary();
+    $("#summary-meta").textContent = `${s.orders.length} คำสั่งซื้อ · ${s.matrixRows.length} แบบ/สี · รวม ${s.totalUnits} ตัว`;
+    $("#summary-kpis").innerHTML = `
+      <article class="stat-card"><span>เสื้อทั้งหมดที่ต้องสั่ง</span><strong>${s.totalUnits.toLocaleString("th-TH")} ตัว</strong><small>จาก ${s.orders.length} คำสั่งซื้อ (รับที่คณะ ${s.pickupOrders} · ไปรษณีย์ ${s.shippingOrders})</small></article>
+      <article class="stat-card"><span>เสื้อคอกลม / เสื้อโปโล</span><strong>${s.crewneckUnits.toLocaleString("th-TH")} / ${s.poloUnits.toLocaleString("th-TH")} ตัว</strong><small>${s.otherUnits ? `อื่นๆ ${s.otherUnits} ตัว · ` : ""}แยกตามประเภทชัดเจน</small></article>
+      <article class="stat-card"><span>ริสแบนด์ / ของแถม</span><strong>${s.totalAddons.toLocaleString("th-TH")} ชิ้น</strong><small>รวมแอดออนทั้งหมดตามเงื่อนไข</small></article>
+      <article class="stat-card"><span>ยอดรวมทั้งหมด</span><strong>${money(s.totalGross)}</strong><small>ค่าสินค้า ${money(s.totalProductRev)} · ค่าส่ง ${money(s.totalShipping)}</small></article>`;
+
+    if (!s.matrixRows.length) {
+      $("#summary-matrix-wrap").innerHTML = `<div class="empty-state">ยังไม่มีรายการเสื้อตามตัวกรองที่เลือก</div>`;
+      $("#summary-detail-wrap").innerHTML = `<div class="empty-state">ยังไม่มีข้อมูลรายละเอียด</div>`;
+      $("#summary-detail-count").textContent = "0 รายการ";
+      return;
+    }
+
+    const headCells = [
+      `<th>แบบ / สี (SKU)</th>`,
+      ...s.sizes.map((sz) => `<th>${esc(sz)}</th>`),
+      `<th class="col-total">รวม (ตัว)</th>`,
+      `<th>ริสแบนด์</th>`,
+      `<th>ยอดสินค้า (฿)</th>`,
+    ].join("");
+
+    const bodyRows = s.matrixRows.map((row) => `
+      <tr>
+        <td><strong>${esc(row.name)}</strong><span class="secondary">${esc(row.sku)}</span></td>
+        ${s.sizes.map((sz) => {
+          const q = row.sizes[sz] || 0;
+          return `<td class="${q ? "has-qty" : "zero"}">${q || "—"}</td>`;
+        }).join("")}
+        <td class="col-total">${row.totalQty}</td>
+        <td class="${row.addons ? "has-qty" : "zero"}">${row.addons || "—"}</td>
+        <td style="text-align:right">${money(row.revenue)}</td>
+      </tr>`).join("");
+
+    const footRow = `
+      <tr>
+        <td>รวมทั้งหมด (${s.matrixRows.length} แบบ/สี)</td>
+        ${s.sizes.map((sz) => `<td>${s.sizeTotals[sz] || 0}</td>`).join("")}
+        <td class="col-total">${s.totalUnits}</td>
+        <td>${s.totalAddons}</td>
+        <td style="text-align:right">${money(s.totalProductRev)}</td>
+      </tr>`;
+
+    $("#summary-matrix-wrap").innerHTML = `<table class="matrix-table"><thead><tr>${headCells}</tr></thead><tbody>${bodyRows}</tbody><tfoot>${footRow}</tfoot></table>`;
+
+    $("#summary-detail-count").textContent = `${s.detailRows.length} แถว`;
+    renderTable(
+      $("#summary-detail-wrap"),
+      ["แบบ / สี", "SKU", "ไซซ์", "ริสแบนด์ / แอดออน", "จำนวน (ตัว)", "ยอดสินค้า", "จำนวนออเดอร์"],
+      s.detailRows.map((row) => `<tr><td><strong>${esc(row.name)}</strong></td><td>${esc(row.sku)}</td><td><span class="pickup-size-badge" style="font-size:12px">${esc(row.size)}</span></td><td>${esc(row.addon)}</td><td><strong>${row.qty} ตัว</strong></td><td>${money(row.revenue)}</td><td>${row.orderNumbers.length} ออเดอร์</td></tr>`),
+      "ยังไม่มีข้อมูล"
+    );
+  }
+
+  function exportSummaryXlsx() {
+    if (typeof window.XLSX === "undefined") {
+      status("ไลบรารี Excel กำลังโหลด กรุณาลองอีกครั้งในสักครู่", true);
+      return;
+    }
+    const s = buildProductionSummary();
+    const wb = window.XLSX.utils.book_new();
+
+    // Sheet 1: Matrix (Product/Color x Size)
+    const matrixHeader = ["แบบ / สี", "SKU", ...s.sizes, "รวม (ตัว)", "ริสแบนด์ (ชิ้น)", "ยอดสินค้า (บาท)"];
+    const matrixAoa = [
+      matrixHeader,
+      ...s.matrixRows.map((r) => [r.name, r.sku, ...s.sizes.map((sz) => r.sizes[sz] || 0), r.totalQty, r.addons, Number(r.revenue.toFixed(2))]),
+      ["รวมทั้งหมด", "", ...s.sizes.map((sz) => s.sizeTotals[sz] || 0), s.totalUnits, s.totalAddons, Number(s.totalProductRev.toFixed(2))],
+    ];
+    const wsMatrix = window.XLSX.utils.aoa_to_sheet(matrixAoa);
+    wsMatrix["!cols"] = matrixHeader.map((h, i) => ({ wch: i === 0 ? 34 : i === 1 ? 16 : i >= matrixHeader.length - 3 ? 16 : 8 }));
+    window.XLSX.utils.book_append_sheet(wb, wsMatrix, "สรุปแบบสีxไซซ์");
+
+    // Sheet 2: Overview by Category & Fulfillment
+    const overviewAoa = [
+      ["หัวข้อสรุป", "จำนวน / ยอด"],
+      ["จำนวนคำสั่งซื้อทั้งหมด", s.orders.length],
+      ["จำนวนเสื้อรวมทั้งหมด (ตัว)", s.totalUnits],
+      ["เสื้อคอกลม (ตัว)", s.crewneckUnits],
+      ["เสื้อโปโล (ตัว)", s.poloUnits],
+      ["สินค้าประเภทอื่น (ตัว)", s.otherUnits],
+      ["ริสแบนด์ / แอดออน (ชิ้น)", s.totalAddons],
+      ["ออเดอร์รับเองที่คณะ", s.pickupOrders],
+      ["ออเดอร์ส่งไปรษณีย์", s.shippingOrders],
+      ["ยอดค่าสินค้ารวม (บาท)", Number(s.totalProductRev.toFixed(2))],
+      ["ยอดค่าส่งรวม (บาท)", Number(s.totalShipping.toFixed(2))],
+      ["ยอดรวมสุทธิทั้งหมด (บาท)", Number(s.totalGross.toFixed(2))],
+    ];
+    const wsOverview = window.XLSX.utils.aoa_to_sheet(overviewAoa);
+    wsOverview["!cols"] = [{ wch: 30 }, { wch: 18 }];
+    window.XLSX.utils.book_append_sheet(wb, wsOverview, "ภาพรวมยอดสั่งผลิต");
+
+    // Sheet 3: Detailed rows + Order Numbers
+    const detailHeader = ["แบบ / สี", "SKU", "ไซซ์", "ริสแบนด์ / แอดออน", "จำนวน (ตัว)", "ยอดสินค้า (บาท)", "เลขคำสั่งซื้อที่เกี่ยวข้อง"];
+    const detailAoa = [
+      detailHeader,
+      ...s.detailRows.map((r) => [r.name, r.sku, r.size, r.addon, r.qty, Number(r.revenue.toFixed(2)), r.orderNumbers.join(", ")]),
+    ];
+    const wsDetail = window.XLSX.utils.aoa_to_sheet(detailAoa);
+    wsDetail["!cols"] = [{ wch: 34 }, { wch: 16 }, { wch: 10 }, { wch: 20 }, { wch: 14 }, { wch: 16 }, { wch: 48 }];
+    window.XLSX.utils.book_append_sheet(wb, wsDetail, "รายละเอียดตามไซซ์");
+
+    window.XLSX.writeFile(wb, `c4c-shirt-summary-${new Date().toISOString().slice(0, 10)}.xlsx`);
+    status("ส่งออกไฟล์ Excel สรุปยอดเสื้อ (3 ชีต) เรียบร้อยแล้ว");
+  }
+
+  function exportSummaryCsv() {
+    const s = buildProductionSummary();
+    const header = ["แบบ / สี", "SKU", ...s.sizes, "รวม (ตัว)", "ริสแบนด์ (ชิ้น)", "ยอดสินค้า (บาท)"];
+    const rows = [
+      ...s.matrixRows.map((r) => [r.name, r.sku, ...s.sizes.map((sz) => r.sizes[sz] || 0), r.totalQty, r.addons, r.revenue.toFixed(2)]),
+      ["รวมทั้งหมด", "", ...s.sizes.map((sz) => s.sizeTotals[sz] || 0), s.totalUnits, s.totalAddons, s.totalProductRev.toFixed(2)],
+    ];
+    const csv = [header, ...rows].map((row) => row.map((cell) => `"${String(cell ?? "").replaceAll('"', '""')}"`).join(",")).join("\r\n");
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob(["\ufeff", csv], { type: "text/csv;charset=utf-8" }));
+    link.download = `c4c-shirt-summary-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    URL.revokeObjectURL(link.href);
+    status("ดาวน์โหลดไฟล์ CSV สรุปยอดเสื้อแล้ว");
+  }
+
+  async function copySummaryTsv() {
+    const s = buildProductionSummary();
+    const header = ["แบบ / สี", "SKU", ...s.sizes, "รวม (ตัว)", "ริสแบนด์", "ยอดสินค้า (บาท)"];
+    const rows = [
+      ...s.matrixRows.map((r) => [r.name, r.sku, ...s.sizes.map((sz) => r.sizes[sz] || 0), r.totalQty, r.addons, r.revenue.toFixed(2)]),
+      ["รวมทั้งหมด", "", ...s.sizes.map((sz) => s.sizeTotals[sz] || 0), s.totalUnits, s.totalAddons, s.totalProductRev.toFixed(2)],
+    ];
+    try {
+      await navigator.clipboard.writeText([header, ...rows].map((r) => r.join("\t")).join("\n"));
+      status("คัดลอกตารางสรุปยอดเสื้อแล้ว วางลง Google Sheets / Excel ได้เลย");
+    } catch {
+      status("คัดลอกไม่สำเร็จ กรุณากดปุ่มส่งออก Excel แทน", true);
+    }
+  }
+
+  $("#summary-scope")?.addEventListener("change", renderSummary);
+  $("#summary-method")?.addEventListener("change", renderSummary);
+  $("#summary-export-xlsx")?.addEventListener("click", exportSummaryXlsx);
+  $("#summary-export-csv")?.addEventListener("click", exportSummaryCsv);
+  $("#summary-copy")?.addEventListener("click", copySummaryTsv);
+
   document.addEventListener("change", (event) => {
     const quick = event.target.closest("[data-quick-status]");
     if (quick) void quickUpdateStatus(quick.dataset.quickStatus, quick.value, quick);
@@ -956,13 +1190,13 @@
 
   setInterval(() => {
     if (document.visibilityState !== "visible") return;
-    if (state.currentView === "orders" || state.currentView === "dashboard" || state.currentView === "analytics" || $("#sheet-dialog")?.open) {
+    if (state.currentView === "orders" || state.currentView === "dashboard" || state.currentView === "analytics" || state.currentView === "summary" || $("#sheet-dialog")?.open) {
       void loadOrders({ silent: true });
     }
   }, 25000);
 
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible" && (state.currentView === "orders" || state.currentView === "dashboard" || state.currentView === "analytics" || $("#sheet-dialog")?.open)) {
+    if (document.visibilityState === "visible" && (state.currentView === "orders" || state.currentView === "dashboard" || state.currentView === "analytics" || state.currentView === "summary" || $("#sheet-dialog")?.open)) {
       void loadOrders({ silent: true });
     }
   });
@@ -974,5 +1208,5 @@
   const initialTab = new URLSearchParams(location.search).get("tab");
   if (initialTab && $(`#view-${initialTab}`)) switchView(initialTab);
   connectLiveStorefront();
-  Promise.all([loadCore(), loadUsers(), loadOrders()]).then(() => { renderDashboard(); renderAnalytics(); });
+  Promise.all([loadCore(), loadUsers(), loadOrders()]).then(() => { renderDashboard(); renderAnalytics(); renderSummary(); });
 })();
