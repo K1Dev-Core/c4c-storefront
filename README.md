@@ -1,10 +1,4 @@
-# Shopify Supply Performance Pack — local bundle workbench
 
-This is a separate project; it does not modify the existing reconstruction.
-
-The production response and **512 referenced asset URLs cached into 454 files (about 112 MB)** are stored in `public/`. This includes the built route chunks, shared React/Hydrogen chunks, CSS, font files, product/lifestyle images, shader assets, and 3D model assets. The page uses local JS/CSS/media files. Product loader and cart requests are proxied to Shopify so the production bundle can hydrate and its Quick View/cart interactions continue working.
-
-The downloaded code is production compiled, not Shopify's original source repository. The page route chunk and collection CSS have been formatted for direct editing; most small shared chunks have too. Large third-party runtime files such as Three.js and PhotoSwipe remain as shipped.
 
 ## Edit the collection
 
